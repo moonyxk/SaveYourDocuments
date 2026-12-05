@@ -1,0 +1,62 @@
+language: python
+python:
+  - "3.12"
+
+jobs:
+  include:
+    - name: Backend lint and tests
+      os: linux
+      dist: noble
+      addons:
+        apt:
+          update: true
+          packages:
+            - tesseract-ocr
+            - tesseract-ocr-deu
+            - tesseract-ocr-osd
+      install:
+        - python -m pip install --only-binary=:all: -r backend/requirements.txt
+      before_script:
+        - python scripts/sync-version.py
+      script:
+        - cd backend && ruff check . && ruff format --check . && python -m pytest -q
+
+    - name: Frontend typecheck, tests, and build
+      os: linux
+      dist: noble
+      language: node_js
+      node_js:
+        - "22"
+      install:
+        - cd frontend && npm ci --ignore-scripts
+      script:
+        - cd frontend && npm run typecheck && npm test && npm run build
+
+    - name: Rust Tauri check
+      os: linux
+      dist: noble
+      language: rust
+      rust: stable
+      addons:
+        apt:
+          update: true
+          packages:
+            - libwebkit2gtk-4.1-dev
+            - libgtk-3-dev
+            - libayatana-appindicator3-dev
+            - librsvg2-dev
+            - libsoup-3.0-dev
+            - libjavascriptcoregtk-4.1-dev
+      before_script:
+        - mkdir -p backend/dist/syd-backend frontend/dist && touch backend/dist/syd-backend/.keep
+      script:
+        - cd src-tauri && (cargo check --locked || cargo check)
+
+    - name: Windows launcher tests
+      os: windows
+      language: shell
+      install:
+        - choco install python312 --yes --no-progress
+        - export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pip install --only-binary=:all: pytest==9.2.0
+      script:
+        - export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pytest -q backend/tests/test_run_cmd.py
