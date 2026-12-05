@@ -15,7 +15,7 @@ jobs:
             - tesseract-ocr-deu
             - tesseract-ocr-osd
       install:
-        - python -m pip install --only-binary=:all: -r backend/requirements.txt
+        - 'python -m pip install --only-binary=:all: -r backend/requirements.txt'
       before_script:
         - python scripts/sync-version.py
       script:
@@ -28,9 +28,9 @@ jobs:
       node_js:
         - "22"
       install:
-        - cd frontend && npm ci --ignore-scripts
+        - npm --prefix frontend ci --ignore-scripts
       script:
-        - cd frontend && npm run typecheck && npm test && npm run build
+        - npm --prefix frontend run typecheck && npm --prefix frontend test && npm --prefix frontend run build
 
     - name: Rust Tauri check
       os: linux
@@ -57,6 +57,6 @@ jobs:
       language: shell
       install:
         - choco install python312 --yes --no-progress
-        - export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pip install --only-binary=:all: pytest==9.2.0
+        - 'export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pip install --only-binary=:all: pytest==9.2.0'
       script:
-        - export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pytest -q backend/tests/test_run_cmd.py
+        - 'export PATH="/c/Python312:/c/Python312/Scripts:$PATH" && python -m pytest -q backend/tests/test_run_cmd.py'
