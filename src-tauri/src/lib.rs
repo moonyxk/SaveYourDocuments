@@ -85,6 +85,20 @@ fn scrub_sentry_log(mut log: sentry::protocol::Log) -> Option<sentry::protocol::
     Some(log)
 }
 
+fn sentry_options(dsn: &str) -> sentry::ClientOptions {
+    let mut options = sentry::ClientOptions::default();
+    options.dsn = Some(dsn.parse().expect("Ungültige Sentry-DSN"));
+    options.release = sentry::release_name!();
+    options.auto_session_tracking = true;
+    options.session_mode = sentry::SessionMode::Application;
+    options.send_default_pii = false;
+    options.max_breadcrumbs = 0;
+    options.enable_logs = true;
+    options.before_send = Some(Arc::new(scrub_sentry_event));
+    options.before_send_log = Some(Arc::new(scrub_sentry_log));
+    options
+}
+
 fn enable_autostart_once<E: Display>(
     dir: &Path,
     enable: impl FnOnce() -> Result<(), E>,
@@ -250,14 +264,7 @@ pub fn run() {
     let sentry_guard = if sentry_dsn.is_empty() {
         None
     } else {
-        let mut options = sentry::ClientOptions::default();
-        options.dsn = Some(sentry_dsn.parse().expect("Ungültige Sentry-DSN"));
-        options.send_default_pii = false;
-        options.max_breadcrumbs = 0;
-        options.enable_logs = true;
-        options.before_send = Some(Arc::new(scrub_sentry_event));
-        options.before_send_log = Some(Arc::new(scrub_sentry_log));
-        Some(sentry::init(options))
+        Some(sentry::init(sentry_options(&sentry_dsn)))
     };
     if sentry_guard.is_some() {
         let sentry_layer = sentry::integrations::tracing::layer()
@@ -349,7 +356,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{enable_autostart_once, scrub_sentry_event, scrub_sentry_log};
+    use super::{enable_autostart_once, scrub_sentry_event, scrub_sentry_log, sentry_options};
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
@@ -426,6 +433,18 @@ mod tests {
             attributes: Default::default(),
         };
         assert!(scrub_sentry_log(unsafe_log).is_none());
+    }
+
+    #[test]
+    fn sentry_client_uses_release_health_for_the_application_release() {
+        let options = sentry_options(super::TAURI_SENTRY_DSN);
+
+        assert_eq!(options.release, sentry::release_name!());
+        assert!(options.auto_session_tracking);
+        assert!(matches!(
+            options.session_mode,
+            sentry::SessionMode::Application
+        ));
     }
 
     #[test]

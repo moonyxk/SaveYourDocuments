@@ -10,6 +10,8 @@ from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
 
+from . import __version__
+
 _SAFE_EVENT_FIELDS = frozenset(
     {"event_id", "timestamp", "platform", "level", "release", "environment", "sdk", "exception"}
 )
@@ -96,6 +98,8 @@ def init_sentry() -> None:
 
     sentry_sdk.init(
         dsn=dsn,
+        release=f"save-your-documents@{__version__}",
+        auto_session_tracking=True,
         integrations=[
             FastApiIntegration(),
             StarletteIntegration(),

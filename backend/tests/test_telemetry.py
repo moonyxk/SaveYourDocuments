@@ -1,4 +1,7 @@
-from syd.telemetry import _before_send, _before_send_log
+import sentry_sdk
+
+from syd import __version__
+from syd.telemetry import _before_send, _before_send_log, init_sentry
 
 
 def test_sentry_error_scrubbing_keeps_only_safe_diagnostics() -> None:
@@ -79,3 +82,16 @@ def test_sentry_logs_accept_only_static_startup_message() -> None:
         "span_id": None,
     }
     assert _before_send_log({"body": "imported archive.pdf"}, {}) is None
+
+
+def test_sentry_init_configures_release_health(monkeypatch) -> None:
+    options = {}
+    monkeypatch.setenv("SENTRY_DSN", "https://public@example.com/1")
+    monkeypatch.delenv("SENTRY_SPOTLIGHT", raising=False)
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: options.update(kwargs))
+    monkeypatch.setattr(sentry_sdk.logger, "info", lambda *_args, **_kwargs: None)
+
+    init_sentry()
+
+    assert options["release"] == f"save-your-documents@{__version__}"
+    assert options["auto_session_tracking"] is True

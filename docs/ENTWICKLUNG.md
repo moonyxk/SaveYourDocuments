@@ -32,7 +32,9 @@ Jede Anfrage braucht den Token (Header `X-SYD-Token`, für Bilder/WebSocket `?to
 
 ### Fehlerdiagnostik (Sentry)
 
-Produktivversionen senden Fehlerereignisse und feste Start-Logs an getrennte Sentry-Projekte für Backend, Oberfläche und Tauri-Hülle. Nutzer- und Anfrageinformationen, URLs, Cookies, Header, Dokumentinhalte, lokale Dateipfade, Variablenwerte, Breadcrumbs und freie Logmeldungen werden nicht übertragen. Fehlertexte werden ersetzt; Stacktraces behalten nur Code-Modul, Funktion und Zeilennummer. Performance-Tracing, Session-Replays und Anhänge sind deaktiviert.
+Produktivversionen senden bereinigte Fehlerereignisse, feste Start-Logs und Release-Health-Sitzungen an getrennte Sentry-Projekte für Backend, Oberfläche und Tauri-Hülle. Die Release-ID ist in allen Komponenten `save-your-documents@<version>` und stammt aus `version.txt`. Sitzungen sind anonym: das Backend erfasst API-Anfragen, die Oberfläche Browser-Sitzungen und die Tauri-Hülle App-Laufzeiten; es werden keine Benutzerkennungen oder Dokumentinhalte gesetzt.
+
+Nutzer- und Anfragekontexte, URLs, Cookies, Header, Dokumentinhalte, lokale Dateipfade, Variablenwerte, Breadcrumbs und freie Logmeldungen werden nicht übertragen. Fehlertexte werden ersetzt; Stacktraces behalten nur Code-Modul, Funktion und Zeilennummer. Performance-Tracing, Session-Replays und Anhänge sind deaktiviert. Sentry erstellt neue Release-Einträge beim ersten Ereignis mit der jeweiligen Release-ID.
 
 In Entwicklungsbuilds ist Sentry standardmäßig deaktiviert. Für lokale Prüfung können `SENTRY_SPOTLIGHT` (Backend) und `VITE_SENTRY_SPOTLIGHT` (Frontend-Build) verwendet werden; die Tauri-Hülle benötigt dafür eine lokale `SENTRY_DSN`. `SENTRY_DSN` und `VITE_SENTRY_DSN` können die Projekt-DSNs überschreiben. Das Backend erhält seine DSN in der Produktivversion von der Tauri-Hülle.
 

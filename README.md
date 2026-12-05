@@ -2,7 +2,7 @@
 
 Ein lokales Programm für Windows 11, das wichtige Dokumente (Versicherung, Kauf, Behörden, Verträge) vom Handy oder per Upload entgegennimmt, **selbst erkennt**, was es ist, und alles durchsuchbar in **einer verschlüsselten Datei** speichert. Es erinnert an Zahlungs- und Kündigungsfristen und wertet Ausgaben aus.
 
-- **Lokale Verarbeitung:** Archiv, Texterkennung und Speicherung bleiben auf deinem Computer; kein Konto, Cloud-Speicher oder KI-Dienst im Internet. Release-Versionen senden bereinigte Fehlerdiagnosen und feste Start-Logs an Sentry, ohne Nutzer-, Anfrage- oder Dokumentdaten. Die optionale Update-Prüfung fragt GitHub-Releases ohne Archivdaten ab.
+- **Lokale Verarbeitung:** Archiv, Texterkennung und Speicherung bleiben auf deinem Computer; kein Konto, Cloud-Speicher oder KI-Dienst im Internet. Release-Versionen senden bereinigte Fehlerdiagnosen, feste Start-Logs und anonyme Release-Health-Sitzungsdaten an Sentry, ohne Nutzerkennungen oder Dokumentinhalte. Die optionale Update-Prüfung fragt GitHub-Releases ohne Archivdaten ab.
 - **Eine Datei:** das ganze Archiv (Originale, Texte, Vorschaubilder, Daten) liegt verschlüsselt in `archiv.syd`. Für eine Sicherung bei laufendem Programm **Einstellungen → Sicherung und Speicher → Jetzt sichern** verwenden. Die geöffnete Archivdatei nicht direkt kopieren: Dabei können aktuelle Änderungen fehlen. Alternativ das Programm vollständig beenden und erst dann die Archivdatei kopieren.
 - **Papierkorb:** Löschen verschiebt Dokumente zunächst in den Papierkorb. Wiederherstellen und endgültiges Löschen sind dort getrennte Schritte; frühere Sicherungen können weiterhin Kopien enthalten.
 - **Deutsch**, dunkle Oberfläche, für Laien gemacht.
