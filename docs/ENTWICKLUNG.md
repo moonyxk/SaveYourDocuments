@@ -30,6 +30,12 @@ SQLCipher aus Quelltext gebaut; dafür sind Visual Studio C++ Build Tools erford
 
 Jede Anfrage braucht den Token (Header `X-SYD-Token`, für Bilder/WebSocket `?token=`), einen `Host` aus `127.0.0.1`/`localhost` und einen erlaubten `Origin`. Solange das Archiv gesperrt oder noch nicht eingerichtet ist, antwortet die API mit `423`. Erlaubt bleiben dann nur Status, Einrichtung, Entsperren und Beenden.
 
+### Fehlerdiagnostik (Sentry)
+
+Produktivversionen senden Fehlerereignisse und feste Start-Logs an getrennte Sentry-Projekte für Backend, Oberfläche und Tauri-Hülle. Nutzer- und Anfrageinformationen, URLs, Cookies, Header, Dokumentinhalte, lokale Dateipfade, Variablenwerte, Breadcrumbs und freie Logmeldungen werden nicht übertragen. Fehlertexte werden ersetzt; Stacktraces behalten nur Code-Modul, Funktion und Zeilennummer. Performance-Tracing, Session-Replays und Anhänge sind deaktiviert.
+
+In Entwicklungsbuilds ist Sentry standardmäßig deaktiviert. Für lokale Prüfung können `SENTRY_SPOTLIGHT` (Backend) und `VITE_SENTRY_SPOTLIGHT` (Frontend-Build) verwendet werden; die Tauri-Hülle benötigt dafür eine lokale `SENTRY_DSN`. `SENTRY_DSN` und `VITE_SENTRY_DSN` können die Projekt-DSNs überschreiben. Das Backend erhält seine DSN in der Produktivversion von der Tauri-Hülle.
+
 ## Oberfläche
 
 ```bash

@@ -8,11 +8,82 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_notification::NotificationExt;
+use tracing_subscriber::prelude::*;
 
 mod backend;
 use backend::Backend;
 
 const MAIN: &str = "main";
+const TAURI_SENTRY_DSN: &str =
+    "https://5006122276614ce28f7e1c572f5ddf8c@o4512549862637568.ingest.de.sentry.io/4512551500578896";
+
+fn scrub_stacktrace(stacktrace: &mut sentry::protocol::Stacktrace) {
+    stacktrace.registers.clear();
+    for frame in &mut stacktrace.frames {
+        frame.symbol = None;
+        frame.package = None;
+        frame.filename = None;
+        frame.abs_path = None;
+        frame.pre_context.clear();
+        frame.context_line = None;
+        frame.post_context.clear();
+        frame.vars.clear();
+        frame.image_addr = None;
+        frame.instruction_addr = None;
+        frame.symbol_addr = None;
+        frame.addr_mode = None;
+    }
+}
+
+fn scrub_sentry_event(
+    mut event: sentry::protocol::Event<'static>,
+) -> Option<sentry::protocol::Event<'static>> {
+    if event.exception.values.is_empty() {
+        return None;
+    }
+
+    event.culprit = None;
+    event.transaction = None;
+    event.message = None;
+    event.logentry = None;
+    event.logger = None;
+    event.modules.clear();
+    event.server_name = None;
+    event.user = None;
+    event.request = None;
+    event.contexts.clear();
+    event.breadcrumbs.values.clear();
+    event.threads.values.clear();
+    event.tags.clear();
+    event.extra.clear();
+    event.fingerprint = std::borrow::Cow::Owned(Vec::new());
+    event.debug_meta.to_mut().sdk_info = None;
+    event.debug_meta.to_mut().images.clear();
+    event.template = None;
+    if let Some(stacktrace) = event.stacktrace.as_mut() {
+        scrub_stacktrace(stacktrace);
+    }
+    for exception in &mut event.exception.values {
+        exception.value = Some("<redacted>".to_owned());
+        exception.raw_stacktrace = None;
+        exception.thread_id = None;
+        exception.mechanism = None;
+        if let Some(stacktrace) = exception.stacktrace.as_mut() {
+            scrub_stacktrace(stacktrace);
+        }
+    }
+    Some(event)
+}
+
+fn scrub_sentry_log(mut log: sentry::protocol::Log) -> Option<sentry::protocol::Log> {
+    if log.body != "desktop.started" {
+        return None;
+    }
+    log.body = "desktop.started".to_owned();
+    log.attributes.clear();
+    log.trace_id = None;
+    Some(log)
+}
 
 fn enable_autostart_once<E: Display>(
     dir: &Path,
@@ -169,6 +240,42 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    let sentry_dsn = std::env::var("SENTRY_DSN").unwrap_or_else(|_| {
+        if cfg!(debug_assertions) {
+            String::new()
+        } else {
+            TAURI_SENTRY_DSN.to_owned()
+        }
+    });
+    let sentry_guard = if sentry_dsn.is_empty() {
+        None
+    } else {
+        let mut options = sentry::ClientOptions::default();
+        options.dsn = Some(sentry_dsn.parse().expect("Ungültige Sentry-DSN"));
+        options.send_default_pii = false;
+        options.max_breadcrumbs = 0;
+        options.enable_logs = true;
+        options.before_send = Some(Arc::new(scrub_sentry_event));
+        options.before_send_log = Some(Arc::new(scrub_sentry_log));
+        Some(sentry::init(options))
+    };
+    if sentry_guard.is_some() {
+        let sentry_layer = sentry::integrations::tracing::layer()
+            .event_filter(|metadata| {
+                if metadata.target() == "syd" && *metadata.level() == tracing::Level::INFO {
+                    sentry::integrations::tracing::EventFilter::Log
+                } else {
+                    sentry::integrations::tracing::EventFilter::Ignore
+                }
+            })
+            .span_filter(|_| false);
+        if let Err(error) = tracing_subscriber::registry().with(sentry_layer).try_init() {
+            eprintln!("Sentry-Logging konnte nicht initialisiert werden: {error}");
+        } else {
+            tracing::info!(target: "syd", "desktop.started");
+        }
+    }
+
     let started_minimized = std::env::args().any(|a| a == "--minimized");
 
     let app = tauri::Builder::default()
@@ -242,8 +349,84 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::enable_autostart_once;
+    use super::{enable_autostart_once, scrub_sentry_event, scrub_sentry_log};
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn sentry_errors_keep_code_frames_but_remove_local_data() {
+        let mut event: sentry::protocol::Event<'static> = Default::default();
+        let mut frame = sentry::protocol::Frame::default();
+        frame.filename = Some(r"C:\Users\person\archive.pdf".to_owned());
+        frame.abs_path = Some(r"C:\Users\person\archive.pdf".to_owned());
+        frame.function = Some("process_document".to_owned());
+        frame.module = Some("syd::documents".to_owned());
+        frame.lineno = Some(42);
+        frame.vars.insert(
+            "document_text".to_owned(),
+            sentry::protocol::Value::String("private".to_owned()),
+        );
+        frame.context_line = Some("private source".to_owned());
+
+        let mut exception = sentry::protocol::Exception::default();
+        exception.ty = "RuntimeError".to_owned();
+        exception.value = Some("private document text".to_owned());
+        exception.stacktrace = Some(sentry::protocol::Stacktrace {
+            frames: vec![frame],
+            ..Default::default()
+        });
+        event.exception.values.push(exception);
+        event.message = Some("private document text".to_owned());
+        event.request = Some(Default::default());
+
+        let event = scrub_sentry_event(event).expect("exception should be retained");
+        assert!(event.message.is_none());
+        assert!(event.request.is_none());
+        assert_eq!(
+            event.exception.values[0].value.as_deref(),
+            Some("<redacted>")
+        );
+        let frame = &event.exception.values[0]
+            .stacktrace
+            .as_ref()
+            .expect("safe stacktrace should be retained")
+            .frames[0];
+        assert_eq!(frame.function.as_deref(), Some("process_document"));
+        assert_eq!(frame.lineno, Some(42));
+        assert!(frame.filename.is_none());
+        assert!(frame.abs_path.is_none());
+        assert!(frame.vars.is_empty());
+        assert!(frame.context_line.is_none());
+    }
+
+    #[test]
+    fn sentry_logs_only_allow_the_static_startup_message() {
+        let mut log = sentry::protocol::Log {
+            level: sentry::protocol::LogLevel::Info,
+            body: "desktop.started".to_owned(),
+            trace_id: None,
+            timestamp: SystemTime::now(),
+            severity_number: None,
+            attributes: Default::default(),
+        };
+        log.attributes.insert(
+            "document_text".to_owned(),
+            sentry::protocol::LogAttribute(sentry::protocol::Value::String("private".to_owned())),
+        );
+        let log = scrub_sentry_log(log).expect("startup message should be retained");
+        assert_eq!(log.body, "desktop.started");
+        assert!(log.attributes.is_empty());
+        assert!(log.trace_id.is_none());
+
+        let unsafe_log = sentry::protocol::Log {
+            level: sentry::protocol::LogLevel::Info,
+            body: "opened archive.pdf".to_owned(),
+            trace_id: None,
+            timestamp: SystemTime::now(),
+            severity_number: None,
+            attributes: Default::default(),
+        };
+        assert!(scrub_sentry_log(unsafe_log).is_none());
+    }
 
     #[test]
     fn failed_autostart_enable_is_retried_before_marking_setup_complete() {

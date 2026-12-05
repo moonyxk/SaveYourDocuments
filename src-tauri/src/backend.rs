@@ -8,6 +8,9 @@ use std::sync::mpsc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+const BACKEND_SENTRY_DSN: &str =
+    "https://4fb617a2b0cff5a411e41c17e95bd1fc@o4512549862637568.ingest.de.sentry.io/4512551500513360";
+
 pub struct Backend {
     pub port: u16,
     pub token: String,
@@ -42,10 +45,18 @@ impl Backend {
     pub fn start(resource_dir: &Path) -> Result<Backend, String> {
         let token = random_token();
         let mut cmd = command(resource_dir)?;
+        let sentry_dsn = std::env::var("SENTRY_DSN").unwrap_or_else(|_| {
+            if cfg!(debug_assertions) {
+                String::new()
+            } else {
+                BACKEND_SENTRY_DSN.to_owned()
+            }
+        });
         cmd.arg("--no-browser")
             .arg("--parent-pid")
             .arg(std::process::id().to_string())
             .env("SYD_TOKEN", &token)
+            .env("SENTRY_DSN", sentry_dsn)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());

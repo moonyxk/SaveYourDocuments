@@ -26,6 +26,7 @@ from . import logs  # noqa: E402
 from .api import create_app  # noqa: E402
 from .config import Paths, resolve_safe_dir  # noqa: E402
 from .state import AppState  # noqa: E402
+from .telemetry import init_sentry  # noqa: E402
 
 
 def _free_port() -> int:
@@ -133,6 +134,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = p.parse_args(argv)
     logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
+    init_sentry()
     try:
         asyncio.run(serve(args))
     except KeyboardInterrupt:

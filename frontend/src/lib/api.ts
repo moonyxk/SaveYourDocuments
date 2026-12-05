@@ -1,5 +1,6 @@
 // Schmaler Client fuer die lokale API. Der Token kommt aus dem URL-Fragment (#token=...)
 // oder aus der Sitzung und wird nie in localStorage abgelegt.
+import * as Sentry from "@sentry/react";
 
 const KEY = "syd.token";
 const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -77,6 +78,7 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
   try {
     res = await fetch(path + query(params), { method, headers, body: payload });
   } catch {
+    Sentry.captureException(new Error("api.connection_failed"));
     throw new ApiError(0, {
       code: "keine_verbindung",
       message: "Das Programm im Hintergrund antwortet nicht. Bitte starte Save Your Documents neu.",
@@ -85,6 +87,7 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
   const type = res.headers.get("content-type") ?? "";
   const data = type.includes("json") ? await res.json() : await res.text();
   if (!res.ok) {
+    if (res.status >= 500) Sentry.captureException(new Error("api.server_error"));
     throw new ApiError(res.status, typeof data === "object" && data ? (data as Record<string, unknown>) : { message: String(data) });
   }
   return data as T;
