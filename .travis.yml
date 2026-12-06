@@ -15,7 +15,7 @@ jobs:
             - tesseract-ocr-deu
             - tesseract-ocr-osd
       install:
-        - 'python -m pip install --only-binary=:all: -r backend/requirements.txt'
+        - 'python -m pip install --require-hashes --only-binary=:all: -r backend/requirements.lock'
       before_script:
         - python scripts/sync-version.py
       script:

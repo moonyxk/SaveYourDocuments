@@ -18,7 +18,7 @@ python -m venv .venv
 .venv/bin/python scripts/goldset.py
 ```
 
-CI installs pinned backend dependencies with `pip install --only-binary=:all: -r requirements.txt`.
+CI installs Linux/Python 3.12 backend dependencies from the hash-locked `requirements.lock` with `python -m pip install --require-hashes --only-binary=:all: -r requirements.lock`. Regenerate the lock from `requirements.txt` with `uv pip compile --generate-hashes --only-binary=:all: --python-platform x86_64-manylinux_2_28 --python-version 3.12 --no-emit-index-url --output-file backend/requirements.lock backend/requirements.txt`; `requirements.txt` remains the version-only constraints file used by the Windows installer.
 
 Frontend setup and checks, from `frontend/`:
 
