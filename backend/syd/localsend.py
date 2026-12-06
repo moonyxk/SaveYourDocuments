@@ -39,6 +39,8 @@ DEFAULT_PORT = 53317
 MULTICAST_GROUP = ".".join(("224", "0", "0", "167"))  # NOSONAR: LocalSend multicast group
 DEFAULT_ROUTE_PROBE = ".".join(("1", "1", "1", "1"))  # NOSONAR: UDP routing table probe
 ANNOUNCEMENT_DELAYS = (0.1, 0.5, 2.0)
+PIN_MAX_FAILURES = 5
+PIN_FAILURE_WINDOW_SECONDS = 15 * 60
 
 log = logging.getLogger(__name__)
 
@@ -269,6 +271,7 @@ class Receiver:
         self.session: _Session | None = None
         self._pending = False
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._pin_failures: dict[str, deque[float]] = {}
         self.known_devices: dict[str, DeviceInfo] = {}
 
     def info(self) -> dict:
@@ -294,6 +297,22 @@ class Receiver:
             return True
         hits.append(now)
         return False
+
+    def update_pin(self, pin: str | None) -> None:
+        if pin != self.pin:
+            self.pin = pin
+            self._pin_failures.clear()
+
+    def _pin_failure_count(self, ip: str, now: float) -> int:
+        failures = self._pin_failures.get(ip)
+        if not failures:
+            return 0
+        while failures and now - failures[0] > PIN_FAILURE_WINDOW_SECONDS:
+            failures.popleft()
+        if not failures:
+            self._pin_failures.pop(ip, None)
+            return 0
+        return len(failures)
 
     async def _expire_session(self) -> None:
         s = self.session
@@ -379,8 +398,14 @@ class Receiver:
         except (KeyError, TypeError, ValueError, AttributeError):
             return 400, {"message": "Invalid body"}
 
-        if self.pin is not None and not (pin and secrets.compare_digest(self.pin, pin)):
-            return 401, {"message": "PIN required / Invalid PIN"}
+        if self.pin is not None:
+            now = time.monotonic()
+            if self._pin_failure_count(ip, now) >= PIN_MAX_FAILURES:
+                return 429, {"message": "Too many requests"}
+            if not (pin and secrets.compare_digest(self.pin, pin)):
+                self._pin_failures.setdefault(ip, deque()).append(now)
+                return 401, {"message": "PIN required / Invalid PIN"}
+            self._pin_failures.pop(ip, None)
 
         await self._expire_session()
         if self.session or self._pending:

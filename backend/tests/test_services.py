@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from synth import DOCS, render, to_bytes, to_pdf_bytes  # noqa: E402
 from syd.backups import make_backup  # noqa: E402
 from syd.deadlines import Deadlines  # noqa: E402
 from syd.exporter import Exporter  # noqa: E402
-from syd.extract import ocr  # noqa: E402
+from syd.extract import ocr, pipeline  # noqa: E402
 from syd.extract.pipeline import process_document  # noqa: E402
 from syd.imports import ImportService  # noqa: E402
 from syd.jobs import JobQueue  # noqa: E402
@@ -608,6 +609,38 @@ def test_pipeline_ocr_failure_keeps_document_usable(repo):
     assert out["state"] == "geprueft"
 
 
+def test_pipeline_reports_corrupt_scan_as_unreadable(repo):
+    doc_id, _ = repo.v.add_document("broken.png", "image/png", [b"not an image"])
+
+    result = process_document(repo, doc_id)
+
+    assert result["error"] == "datei_unlesbar"
+    assert result["state"] == "erkannt"
+    assert repo.get_document(doc_id)["state"] == "erkannt"
+
+
+def test_pipeline_falls_back_to_rules_when_ollama_is_unreachable(repo, monkeypatch, caplog):
+    repo.update_settings({"ollama_enabled": True})
+    attempted = False
+
+    def unavailable(*args, **kwargs):
+        nonlocal attempted
+        attempted = True
+        raise OSError("offline")
+
+    monkeypatch.setattr(pipeline.ollama, "refine", unavailable)
+    doc_id = make_doc(repo)
+
+    result = process_document(
+        repo, doc_id, recognise=fake_recognise("Rechnung\nGesamtbetrag 12,34 EUR")
+    )
+
+    assert attempted
+    assert result["error"] is None
+    assert repo.get_document(doc_id)["amount_cents"] == 1234
+    assert "Ollama nicht erreichbar, nutze Regeln" in caplog.text
+
+
 def test_pipeline_never_overwrites_reviewed_document(repo):
     d = reviewed(repo, [])
     process_document(repo, d, recognise=fake_recognise("Rechnung Gesamtbetrag 5,00 €"))
@@ -759,9 +792,15 @@ def test_job_queue_runs_and_recovers(repo):
             repo, did, recognise=fake_recognise("Rechnung\nDatum: 05.02.2024")
         ),
     )
-    repo.v.execute("UPDATE job SET state = 'wartend' WHERE state = 'laeuft'")
-    assert q.run_pending() == 1
-    assert q.counts()["fertig"] == 1
+    q.start()
+    try:
+        for _ in range(200):
+            if q.counts()["fertig"] == 1:
+                break
+            time.sleep(0.01)
+        assert q.counts()["fertig"] == 1
+    finally:
+        assert q.stop(timeout=2)
     assert repo.get_document(doc)["state"] == "erkannt"
 
     def boom(did):
@@ -814,7 +853,8 @@ def test_job_counts_ignore_failures_superseded_by_retry(repo):
 
 def test_import_stage_group_commit(repo, tmp_path):
     seen = []
-    imp = ImportService(repo, tmp_path / "eingang", on_new_document=seen.append)
+    staging_dir = tmp_path / "eingang"
+    imp = ImportService(repo, staging_dir, on_new_document=seen.append)
     res = imp.stage_uploads(
         [
             ("a.png", png(1)),
@@ -830,6 +870,9 @@ def test_import_stage_group_commit(repo, tmp_path):
     with pytest.raises(ArchiveError) as e:
         imp.commit(batch["id"], [[ids[0], ids[1]]])
     assert e.value.code == "unvollstaendig"
+    imp = ImportService(repo, staging_dir, on_new_document=seen.append)
+    batch = imp.pending()[0]
+    ids = [f["id"] for f in batch["files"]]
     out = imp.commit(batch["id"], [[ids[0], ids[1]]], discard=[ids[2]])
     assert len(out["created"]) == 1 and len(out["archived"]) == 1
     assert seen == out["created"]

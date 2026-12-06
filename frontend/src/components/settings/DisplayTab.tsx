@@ -91,7 +91,7 @@ function NameCard({ settings }: { settings: Json }) {
     <Section
       id="st-name"
       title="Anzeigename der Dokumente"
-      intro="Der Name, unter dem ein Dokument in Listen und beim Export erscheint. Die Originaldatei bleibt unverändert im Archiv."
+      intro="Der Anzeigename erscheint in Dokumentlisten. Für den Export gilt die dort gewählte Dateivorlage; der Platzhalter {name} verwendet den Originaldateinamen."
     >
       <Switch
         checked={enabled}

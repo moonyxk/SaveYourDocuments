@@ -37,6 +37,23 @@ async def _flow(tmp_path: Path) -> None:
     await state.setup_confirm("ein-passwort-1")
     try:
         assert state.ls.status()["running"]
+        receiver = state.ls.receiver
+        assert receiver is not None
+        invalid_type = {
+            "info": {"alias": "Handy", "fingerprint": "abc123"},
+            "files": {"f1": {"id": "f1", "fileName": "x.txt", "size": 1, "fileType": "text/plain"}},
+        }
+        state.repo.update_settings({"localsend_pin": "123456"})
+        state.ls.refresh()
+        for _ in range(5):
+            assert (await receiver.prepare_upload(invalid_type, "127.0.0.1", "000000"))[0] == 401
+        assert (await receiver.prepare_upload(invalid_type, "127.0.0.1", "123456"))[0] == 429
+        state.repo.update_settings({"localsend_pin": "654321"})
+        state.ls.refresh()
+        assert (await receiver.prepare_upload(invalid_type, "127.0.0.1", "654321"))[0] == 403
+        state.repo.update_settings({"localsend_pin": None})
+        state.ls.refresh()
+
         base = f"https://127.0.0.1:{port}/api/localsend/v2"
         async with httpx.AsyncClient(verify=False, timeout=10) as c:
             body = {

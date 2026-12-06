@@ -1,4 +1,5 @@
 import { eur } from "../../lib/format";
+import { plural } from "../review/types";
 
 export type Row = { label: string; sum_cents: number; count: number; share: number };
 
@@ -30,7 +31,7 @@ export function BarList({ rows, onPick, limit = 8, name }: { rows: Row[]; onPick
     return (
       <li key={key}>
         {pick && onPick ? (
-          <button className="bar bar-btn" onClick={() => onPick(label)} aria-label={`${label}: ${eur(r.sum_cents)}, ${r.count} Dokumente. Dokumente anzeigen`}>
+          <button className="bar bar-btn" onClick={() => onPick(label)} aria-label={`${label}: ${eur(r.sum_cents)}, ${plural(r.count, "Dokument", "Dokumente")}. Dokumente anzeigen`}>
             {inner}
           </button>
         ) : (

@@ -1,6 +1,6 @@
 # Spike-Ergebnisse (Stand 2026-12-06)
 
-Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). Am 2026-12-06 fand zusaetzlich eine Teilabnahme auf einer Windows-11-Home-VM (Build 26200) statt. **Eine vollstaendige Abnahme auf Windows 11 fehlt weiterhin.** Windows-Ergebnisse und offene Punkte sind in `TODO.md` dokumentiert; die Abnahmekriterien aus PLAN.md Abschnitt 5 sind nur teilweise erfuellt.
+Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). Zusaetzlich wurde die native Windows-11-Home-VM (Build 26300) erneut geprueft; die frueheren UI-/LocalSend-Workflow-Ergebnisse stammen von Build 26200. Auf Build 26300 wurden der Tauri-/NSIS-Installer gebaut und isoliert still installiert/deinstalliert. Die interaktive Windows-Abnahme bleibt offen. Windows-Ergebnisse und offene Punkte stehen in `TODO.md`; die Abnahmekriterien aus PLAN.md Abschnitt 5 sind weiterhin nur teilweise erfuellt.
 
 ## S2: SQLCipher + FTS5 + Einzeldatei (`backend/syd/vault.py`)
 
@@ -19,7 +19,7 @@ Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher
 
 **Messung** (`python scripts/bench_blobs.py 500 4`, Zufallsdaten, SSD im Codespace): 500 Fotos a 4 MB = 2097 MB Nutzdaten, Datei 2119 MB (Overhead +1,06 %), Schreiben 128 MB/s, Lesen 437 MB/s, Backup 16,5 s, Integritaetspruefung 12,7 s. Die Win11-VM-Messung mit synthetischen Daten steht in `TODO.md`; Ergebnisse mit echten Scans bleiben offen.
 
-**Windows-Teilergebnisse (siehe `TODO.md`):** In der Win11-VM bestanden Ruff/Format und 144 Backend-Tests (1 uebersprungen); Frontend-Typecheck, 7 Tests und Build liefen erfolgreich. DPAPI-Rundlauf und PyInstaller-Sidecar-Smoke-Test (Handshake, UI, Token-Schutz, sauberes Beenden) bestanden. Die BLOB- und 10.000-Dokumente-Benchmarks wurden mit synthetischen Daten ausgefuehrt. Zusaetzlich wurde eine UI-Sicherung in ein frisches Datenverzeichnis kopiert und ueber `/api/setup/open-existing` mit dem Wiederherstellungsschluessel geoeffnet; das synthetische Dokument war vollstaendig vorhanden. Kein USB- oder Zweit-PC-Test. Die fruehere Windows-10-Pro-Abnahme mit Python 3.11 und Windows-Wheel ist davon getrennt dokumentiert.
+**Windows-Teilergebnisse (siehe `TODO.md`):** In der Win11-VM bestanden Ruff/Format und 144 Backend-Tests (1 uebersprungen); Frontend-Typecheck, 7 Tests und Build liefen erfolgreich. DPAPI-Rundlauf und PyInstaller-Sidecar-Smoke-Test (Handshake, UI, Token-Schutz, sauberes Beenden) bestanden. Die BLOB- und 10.000-Dokumente-Benchmarks wurden mit synthetischen Daten ausgefuehrt. Zusaetzlich wurde eine UI-Sicherung in ein frisches Datenverzeichnis kopiert und ueber `/api/setup/open-existing` mit dem Wiederherstellungsschluessel geoeffnet; das synthetische Dokument war vollstaendig vorhanden. Kein USB- oder Zweit-PC-Test. Der Tauri-/NSIS-Build war in diesem frueheren Lauf wegen fehlendem `link.exe` nicht moeglich; der erfolgreiche Build auf Build 26300 steht im Abschnitt „Windows-11-VM: aktueller Lauf“. Die fruehere Windows-10-Pro-Abnahme mit Python 3.11 und Windows-Wheel ist davon getrennt dokumentiert.
 
 **Noch offen:** vollstaendige Abnahme auf Windows 11, USB-Test (exFAT/NTFS, FAT32-Limit), Oeffnen an einem zweiten PC und Messungen mit echten Scans. Der vollstaendige Tauri-/NSIS-Build war in der Win11-VM wegen fehlendem `link.exe`/Visual-Studio-Build-Tools nicht moeglich.
 
@@ -39,7 +39,9 @@ Grundlage: Protokoll v2.2 (https://github.com/localsend/protocol), implementiert
 
 **Windows-Teilergebnis:** UDP-Port 53317 liess sich in der Win11-VM binden; der Transport startete und stoppte. Ein synthetischer LocalSend-v2.2-Client uebertrug eine PNG per HTTPS an `127.0.0.1:53317`; der Zertifikatsfingerabdruck stimmte, die unbekannte Anfrage wurde in der UI ohne Vertrauen angenommen und die gestagte Datei per SHA-256 verglichen. Ein echter LocalSend-Peer, Discovery/Multicast im Heimnetz und die Windows-Firewall wurden nicht getestet.
 
-**Offen:** Test mit der echten LocalSend-App auf dem Handy, Multicast/Discovery im Heimnetz, Windows-Firewall und PIN-Wiederholungsschutz.
+**PIN-Schutz lokal getestet:** Nach fuenf Fehlversuchen pro IP wird fuer 15 Minuten HTTP 429 geliefert; erfolgreiche Authentifizierung und PIN-Wechsel setzen den Zaehler zurueck. Der Zaehler liegt im Arbeitsspeicher und wird bei einem Prozessneustart verworfen. Tests decken Sperre, Ablauf, PIN-Wechsel und Aktualisierung ueber den Dienst ab.
+
+**Offen:** Test mit der echten LocalSend-App auf dem Handy, Multicast/Discovery im Heimnetz und Windows-Firewall.
 
 ## M0b: Klickprototyp (`prototype/index.html`)
 
@@ -70,9 +72,37 @@ Verifiziert unter Linux (Codespace):
 - Huelle (Tauri 2): `cargo build` und Start unter Xvfb: Fenster erscheint, Backend wird gestartet (`SYD_READY`, Token) und nach Beenden der Huelle ueber `--parent-pid` wieder beendet.
 - Gefundene und behobene Fehler beim Gesamttest: `/api/shutdown` war vor Einrichtung gesperrt (423); Backend beendete sich nach dem Beenden nicht, solange eine Oberflaeche per WebSocket verbunden war (jetzt Trennung erkannt und `timeout_graceful_shutdown=5`); Abfrage-Schluessel kollidierten zwischen Ansichten (Absturz in Dokumente); die CSP blockierte inline eingebettete Schriften.
 
-**Windows-11-Teilabnahme (siehe `TODO.md`):** Windows 11 Home Build 26200, Standardkonto ohne Administratorrechte, Wechselmedien oder MSVC. Neben den Backend-/Frontend-Checks bestanden DPAPI, der PyInstaller-Sidecar-Smoke-Test, lokaler UDP-Bind sowie Start/Stop, synthetische OCR- und BLOB-Benchmarks und UI-Workflows mit einem synthetischen Beleg. Die UI-Pruefung fand einen mittleren Fehler (globaler LocalSend-Banner bleibt nach dem Umschalten zunaechst veraltet) und vier niedrige Text-/Accessibility-Befunde. Archivieren, Wiederherstellen, Papierkorb und endgueltiges Loeschen wurden geprueft. Der Ordnerexport war bytegenau; UI-Sicherung und Restore einer Kopie in einem frischen Datenverzeichnis bestanden. Der LocalSend-Loopback-Client uebertrug eine synthetische PNG bis ins Import-Staging. Die manuelle Updatepruefung meldete Version 0.2.3 als aktuell. Die ZIP-API-Antwort (HTTP 200) und ihr Inhalt wurden geprueft; das Speichern durch den Browser blieb wegen eines abgebrochenen Automationsdownloads unbestaetigt.
+**Frühere Windows-11-Teilabnahme (Build 26200; siehe `TODO.md`):** Standardkonto ohne Administratorrechte, Wechselmedien oder MSVC. Neben den Backend-/Frontend-Checks bestanden DPAPI, der PyInstaller-Sidecar-Smoke-Test, lokaler UDP-Bind sowie Start/Stop, synthetische OCR- und BLOB-Benchmarks und UI-Workflows mit einem synthetischen Beleg. Die UI-Pruefung fand einen mittleren Fehler (globaler LocalSend-Banner bleibt nach dem Umschalten zunaechst veraltet) und vier niedrige Text-/Accessibility-Befunde. Archivieren, Wiederherstellen, Papierkorb und endgueltiges Loeschen wurden geprueft. Der Ordnerexport war bytegenau; UI-Sicherung und Restore einer Kopie in einem frischen Datenverzeichnis bestanden. Der LocalSend-Loopback-Client uebertrug eine synthetische PNG bis ins Import-Staging. Die manuelle Updatepruefung meldete Version 0.2.3 als aktuell. Die ZIP-API-Antwort (HTTP 200) und ihr Inhalt wurden geprueft; das Speichern durch den Browser blieb damals unbestaetigt.
 
-**Noch offen:** Tauri-/NSIS-Installer und damit Win11-Tray, Autostart, Einzelinstanz und Windows-Benachrichtigungen; ZIP-Dateiablage im normalen Browser, Firewall-Regel, USB/zweiter PC, echter LocalSend-Peer und Netz-Discovery; echte Dokumente (synthetischer OCR-`--hard`-Score: 47 %), Code-Signing/SmartScreen und der Updateablauf mit neuerem Release. Fruehere Windows-10-Ergebnisse sind keine Win11-Abnahme. Die LocalSend-Quarantaene liegt bis zur Bestaetigung unverschluesselt unter `staging/localsend`.
+**Bei dieser früheren Teilabnahme noch offen:** Tray-Menü/Beenden, Autostart nach echtem Windows-Login, Benachrichtigungen und Upgrade/Neuinstallation; ZIP-Dateiablage im Browser (im aktuellen Lauf auf Build 26300 nachgeholt), Firewall-Regel, USB/zweiter PC, echter LocalSend-Peer und Netz-Discovery; echte Dokumente (synthetischer OCR-`--hard`-Score: 47 %), Code-Signing/SmartScreen und der Updateablauf mit neuerem Release. Frühere Windows-10-Ergebnisse sind keine Win11-Abnahme. Die LocalSend-Quarantäne liegt bis zur Bestätigung unverschlüsselt unter `staging/localsend`.
+
+## Windows-11-VM: aktueller Lauf (2026-12-06, Build 26300)
+
+**Umgebung und Zusatzinstallationen:** Windows 11 Home in VirtualBox, 8 GiB RAM; Python 3.12.10, Node.js 26.14.0/npm 12.2.3, Tesseract 5.5.3 mit `deu`/`eng`/`osd`, Visual Studio 18 Community mit MSVC-Toolset 14.52 (Compiler 19.52) und Windows SDK, Rust stable 1.100.1 (`x86_64-pc-windows-msvc`), NSIS 3.13, agent-browser/Chromium sowie WebView2 Runtime (Edge 151.0.4129.59). Vor dem Test fehlten Rust/NSIS; Rust wurde ueber rustup aktiviert und NSIS benutzerbezogen installiert. Tauri lud beim Bundlebau zusaetzlich sein NSIS-Archiv und das Hilfs-DLL herunter und validierte die Hashes.
+
+| Pruefung | Ergebnis |
+|---|---|
+| Ruff, Format und Backend-Tests | bestanden; 149 Tests, 89 Warnungen |
+| Frontend | Typecheck, 7 Tests und Build bestanden |
+| Rust | `cargo check --locked` bestanden; `cargo test --locked`: 4 Tests bestanden |
+| Eingefrorenes Backend | aktueller PyInstaller-Build und `scripts/smoke-backend.py` bestanden |
+| Tauri-/NSIS-Releasebundle | bestanden; aktuelles `Save Your Documents_0.2.3_x64-setup.exe`, 60,51 MiB |
+| Installer | stille Current-User-Installation und Deinstallation des aktuellen Bundles in isoliertem Verzeichnis bestanden |
+| Chromium-UI-Smoke-Test | lokale Einrichtungsansicht geladen, Token-Fragment aus URL entfernt, keine Konsolenfehler |
+| Installierte Tauri-App | WebView2-Fenster und Sidecar-Listener gestartet; Token nur in `sessionStorage`, `localStorage` leer; Autostart-Run-Eintrag angelegt und nach Deinstallation entfernt |
+| Einzelinstanz | Zweitstart nach 10 Sekunden beendet; eine App- und eine Backend-Instanz blieben aktiv |
+| Synthetisches OCR-Goldset | 95 % (sauber), 94 % (Rauschen), 93 % (Foto), 47 % (`--hard`); je 133 Sollwertprüfungen |
+| Browser-ZIP-Export | über die Export-UI im eigenständigen Chromium-Browser gespeichert; ZIP-CRC, Mitgliedspfad und Nutzdaten stimmten mit der Archivdatei überein (synthetischer Beleg) |
+
+Nach dem UI-/PIN-Hardening wurden die Fehlerpfade fuer beschaedigte Bilddateien, leere OCR bei erneuter Verarbeitung, fehlendes Tesseract, nicht erreichbares Ollama (Regel-Fallback), Wiederaufnahme eines unvollstaendigen Importstapels nach Neuerstellung des Importdienstes sowie Wiederanlauf eines unterbrochenen Jobs geprueft. Der veraltete LocalSend-Banner, die Import-/Diagramm-Beschriftungen und die widerspruechlichen Hilfetexte wurden behoben; Typecheck, 7 Frontend-Tests und Build bestanden. Im isolierten Browser wechselte der globale Empfangsstatus nach dem Ausschalten von LocalSend sofort zu „aus“; der WLAN- und Quarantänehinweis war sichtbar.
+
+Der vollständige Installerablauf wurde nicht als ein Aufruf von `scripts/build-windows.ps1` ausgefuehrt; das Skript startet mit UAC-Erhoehung und aktualisiert Tesseract. Stattdessen wurden das vorhandene Tesseract-Bundle genutzt und Frontend-, PyInstaller-, Sidecar-Smoke-, Tauri-/NSIS-Build sowie stille Installation/Deinstallation einzeln bestanden. Der Tauri-NPM-Aufruf wurde so angepasst, dass `npm run tauri:build` aus `frontend` den Projektordner findet. Tray-Menü, Autostart nach echtem Windows-Login, Benachrichtigungen und Upgrade/Neuinstallation wurden nicht geprüft.
+
+Nicht blockierende Build-Hinweise: PyInstaller meldete den fehlenden optionalen Hidden Import `tzdata`; der Sidecar-Smoke-Test bestand. Tauri meldete einen macOS-Hinweis zur Bundle-ID mit `.app`-Endung; der NSIS-Build bestand.
+
+**In dieser VM nicht abschliessend pruefbar:** Ohne echtes Handy/zweiten Netzwerkpeer keine LocalSend-App-, Discovery- oder Heimnetz-Firewall-Abnahme; ohne physisches Wechselmedium/zweiten PC keine USB-/Restore-Abnahme; ohne echte anonymisierte Dokumente keine Qualitätsbewertung am realen Goldset; ohne Signaturzertifikat keine SmartScreen-Abnahme; ohne neueres GitHub-Release kein Updateablauf. Diese Grenzen sind externe Voraussetzungen, keine fehlenden Testtools.
+
+**Optionale Installationen, nicht erforderlich für den Windows-Releasebuild:** `wsl.exe` ist vorhanden, aber WSL selbst bzw. eine Linux-Distribution ist nicht installiert; Linux-Tests laufen bereits im Codespace. Ollama samt lokalem Modell und die LocalSend-Desktop-App sind ebenfalls nicht installiert. Ollama lässt sich für den optionalen lokalen Enrichment-Pfad ergänzen, benötigt aber zusätzlichen Modell-Download und Arbeitsspeicher; echte Handy-/Heimnetztests brauchen weiterhin ein separates Gerät. Als Laufwerk ist nur die virtuelle 80-GiB-VirtualBox-Platte sichtbar, kein physisches USB-Medium.
 
 ## Arbeitsannahmen fuer die offenen Fragen (PLAN.md Abschnitt 8)
 

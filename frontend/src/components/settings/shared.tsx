@@ -30,9 +30,12 @@ export function useSaveSettings(opts: { silent?: boolean } = {}) {
   const [error, setError] = useState("");
   const m = useMutation({
     mutationFn: (changes: Json) => api.put<Json>("/api/settings", changes),
-    onSuccess: (data) => {
+    onSuccess: (data, changes) => {
       qc.setQueryData(["settings"], data);
       void qc.invalidateQueries({ queryKey: ["system"] });
+      if ("localsend_enabled" in changes || "localsend_alias" in changes || "localsend_pin" in changes) {
+        void qc.invalidateQueries({ queryKey: ["incoming"] });
+      }
       setError("");
       if (!opts.silent) toast("Gespeichert");
     },

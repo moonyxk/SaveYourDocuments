@@ -167,7 +167,7 @@ class LocalSendService:
             return
         s = self.settings()
         self.receiver.alias = s["localsend_alias"]
-        self.receiver.pin = s["localsend_pin"] or None
+        self.receiver.update_pin(s["localsend_pin"] or None)
         self.receiver.max_file_size = int(s["max_file_mb"]) * 1024 * 1024
         self.receiver.trusted = self.trusted_fingerprints()
 

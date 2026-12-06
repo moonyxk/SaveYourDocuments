@@ -12,9 +12,9 @@
     "test": "node --experimental-strip-types --test tests/format.test.ts tests/reviewQueue.test.ts tests/sentryPrivacy.test.ts",
     "typecheck": "tsc --noEmit",
     "pretauri:dev": "python ../scripts/sync-version.py",
-    "tauri:dev": "tauri dev",
+    "tauri:dev": "cd .. && tauri dev",
     "pretauri:build": "python ../scripts/sync-version.py",
-    "tauri:build": "tauri build",
+    "tauri:build": "cd .. && tauri build",
     "preview": "vite preview"
   },
   "dependencies": {

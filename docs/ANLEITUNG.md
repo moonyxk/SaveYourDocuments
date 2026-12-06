@@ -1,6 +1,6 @@
 # Anleitung für Anwender
 
-Save Your Documents sammelt deine wichtigen Dokumente an einem Ort: Rechnungen, Versicherungspapiere, Verträge, Bescheide. Das Programm liest sie, sortiert sie vor, erinnert dich an Fristen und zeigt, wie viel du wofür ausgibst. **Nichts verlässt deinen Computer.**
+Save Your Documents sammelt deine wichtigen Dokumente an einem Ort: Rechnungen, Versicherungspapiere, Verträge, Bescheide. Das Programm liest sie, sortiert sie vor, erinnert dich an Fristen und zeigt, wie viel du wofür ausgibst. **Dokumente, Texterkennung und Archiv bleiben auf deinem Computer.** Release-Versionen senden bereinigte Fehlerdiagnosen und anonyme Sitzungsdaten an Sentry; optionale Update-Prüfungen fragen GitHub-Releases ab, ohne Archivdaten zu übertragen.
 
 ## Installieren
 
@@ -55,7 +55,7 @@ Solange ein Dokument im Archiv ist, bleibt sein Original unverändert gespeicher
 
 ## Updates
 
-Unter „Einstellungen“ → „Über das Programm“ siehst du deine Version und kannst mit „Jetzt nach Updates suchen“ bei GitHub nachsehen, ob eine neuere erschienen ist. Dabei werden keine Daten aus deinem Archiv gesendet. Optional sucht das Programm automatisch (höchstens alle 12 Stunden) und weist auf der Startseite darauf hin. Installiert wird nie automatisch: Lade das neue Installationsprogramm von der Release-Seite und starte es, deine Dokumente bleiben erhalten.
+Unter „Einstellungen“ → „Über das Programm“ siehst du deine Version und kannst mit „Jetzt nach Updates suchen“ bei GitHub nachsehen, ob eine neuere erschienen ist. An GitHub werden dabei keine Archivdaten gesendet. Release-Versionen senden unabhängig davon bereinigte Fehlerdiagnosen und anonyme Sitzungsdaten an Sentry. Optional sucht das Programm automatisch (höchstens alle 12 Stunden) und weist auf der Startseite darauf hin. Installiert wird nie automatisch: Lade das neue Installationsprogramm von der Release-Seite und starte es, deine Dokumente bleiben erhalten.
 
 ## Beenden und Deinstallieren
 

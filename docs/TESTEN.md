@@ -4,7 +4,7 @@ Danke, dass du „Save Your Documents“ ausprobierst! Du brauchst keine Program
 
 **Zeit:** etwa 30 bis 45 Minuten. **Du brauchst:** einen Windows-Computer, 3 bis 5 Fotos oder PDFs von echten (oder erfundenen) Dokumenten, am besten eine Rechnung und einen Brief mit einer Frist. Ein Handy mit der App LocalSend ist optional.
 
-> Wichtig: Teste möglichst nicht mit Dokumenten, die du geheim halten musst, falls du das Ergebnis an jemanden weitergibst. Das Programm schickt nichts ins Internet.
+> Wichtig: Teste möglichst nicht mit Dokumenten, die du geheim halten musst, falls du das Ergebnis an jemanden weitergibst. Dokumente, Texterkennung und Archiv bleiben lokal. Release-Versionen senden bereinigte Fehlerdiagnosen, festgelegte Startmeldungen und anonyme Sitzungsdaten an Sentry; die optionale Update-Prüfung fragt GitHub-Releases ohne Archivdaten ab.
 
 ---
 

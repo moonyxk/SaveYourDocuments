@@ -246,6 +246,32 @@ def test_pin(tmp_path):
     assert c.post(f"{API}/prepare-upload?pin=123456", json=body).status_code == 200
 
 
+def test_pin_attempts_are_limited_and_expire(tmp_path):
+    import time
+
+    from syd.localsend import PIN_FAILURE_WINDOW_SECONDS
+
+    receiver, client, _ = make(tmp_path, pin="123456")
+    body = prepare_body((file_meta("a", "x.jpg", JPEG), JPEG))
+    started = time.monotonic()
+    for _ in range(5):
+        assert client.post(f"{API}/prepare-upload?pin=000000", json=body).status_code == 401
+    assert client.post(f"{API}/prepare-upload?pin=123456", json=body).status_code == 429
+    ip = next(iter(receiver._pin_failures))
+    assert receiver._pin_failure_count(ip, started + PIN_FAILURE_WINDOW_SECONDS + 1) == 0
+    assert client.post(f"{API}/prepare-upload?pin=123456", json=body).status_code == 200
+
+
+def test_changing_pin_clears_failed_attempts(tmp_path):
+    receiver, client, _ = make(tmp_path, pin="123456")
+    body = prepare_body((file_meta("a", "x.jpg", JPEG), JPEG))
+    for _ in range(5):
+        assert client.post(f"{API}/prepare-upload?pin=000000", json=body).status_code == 401
+    assert client.post(f"{API}/prepare-upload?pin=123456", json=body).status_code == 429
+    receiver.update_pin("654321")
+    assert client.post(f"{API}/prepare-upload?pin=654321", json=body).status_code == 200
+
+
 def test_upload_validation(tmp_path):
     r, c, batches = make(tmp_path)
     good = file_meta("a", "x.jpg", JPEG)

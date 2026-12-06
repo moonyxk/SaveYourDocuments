@@ -32,10 +32,13 @@ export function AboutTab() {
 
       {status.data ? <UpdateSection version={status.data.version} /> : null}
 
-      <Section id="st-local" title="Alle Daten bleiben lokal">
+      <Section id="st-local" title="Dokumente bleiben lokal">
         <p>
-          Deine Dokumente, die Texterkennung und alle Einstellungen bleiben auf diesem Computer. Das Programm schickt
-          deine Daten nie ins Internet, und es gibt kein Konto und keine Cloud. Nur die Suche nach Updates fragt, wenn du sie startest oder einschaltest, die öffentliche Versionsliste bei GitHub ab. Das Archiv ist verschlüsselt gespeichert.
+          Deine Dokumente, die Texterkennung und alle Einstellungen bleiben auf diesem Computer. Produktivversionen
+          senden bereinigte Fehlerdiagnosen, festgelegte Startmeldungen und anonyme Sitzungsdaten an Sentry. Die
+          manuelle oder eingeschaltete automatische Update-Prüfung fragt die öffentliche Versionsliste bei GitHub ab,
+          ohne Archivdaten zu übertragen. Es gibt kein Konto und keinen Cloud-Speicher; das Archiv ist verschlüsselt
+          gespeichert.
         </p>
         <p>
           Dokumente vom Handy kommen nur über dein eigenes WLAN an. Kopien legt das Programm nur dort ab, wo du es unter

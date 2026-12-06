@@ -180,8 +180,9 @@ export function Setup({ status }: { status: Status }) {
     <Frame wide>
       <h1 style={{ fontSize: "1.75rem", marginTop: ".5rem" }}>Willkommen. Richte dein Dokumentenarchiv ein.</h1>
       <p className="lead">
-        Alles bleibt auf diesem Computer, in einer einzigen verschlüsselten Datei. Nichts wird ins Internet geschickt.
-        Wie soll das Archiv geschützt werden?
+        Dein Archiv bleibt auf diesem Computer in einer verschlüsselten Datei. Release-Versionen senden bereinigte
+        Fehlerdiagnosen und anonyme Sitzungsdaten an Sentry; optionale Update-Prüfungen fragen GitHub ab, ohne
+        Archivdaten zu übertragen. Wie soll das Archiv geschützt werden?
       </p>
 
       <div className="stack" role="radiogroup" aria-label="Schutzart">

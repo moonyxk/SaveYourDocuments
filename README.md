@@ -39,7 +39,7 @@ cd ../backend && .venv/bin/python -m syd.main    # öffnet http://127.0.0.1:<por
 
 ## Stand
 
-Backend, Oberfläche und Hülle sind vollständig geschrieben. Auf Linux getestet sind das Backend (Tests, echte OCR), die Oberfläche (Ende-zu-Ende im Browser) und der Rust-Code (`cargo check`). **Nicht auf Windows 11 getestet** sind der gebaute Installer, DPAPI, die Firewall-Regel, Tray und Autostart sowie die echte LocalSend-App. Details und Abnahmeliste: [docs/SPIKES.md](docs/SPIKES.md).
+Auf der Windows-11-Home-VM (Build 26300) bestanden Ruff/Format, 145 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked` und vier Rust-Tests. Der PyInstaller-Sidecar-Smoke-Test sowie der Tauri-/NSIS-Releasebuild bestanden; der Installer ließ sich isoliert installieren, starten und deinstallieren. Das WebView2-Fenster und der Sidecar starteten, der Token blieb in `sessionStorage`, der Autostart-Run-Eintrag wurde beim Deinstallieren entfernt und ein Zweitstart hinterließ eine App-/Backend-Instanz. Noch offen sind Tray-Menü, echter Autostart nach Windows-Login, Benachrichtigungen und Upgrade/Neuinstallation, außerdem Firewall, echte LocalSend-Geräte, Wechselmedium/Zweit-PC, echte Dokumente, Signierung und das Update auf ein neueres Release. Details: [docs/SPIKES.md](docs/SPIKES.md) und [TODO.md](TODO.md).
 
 ## Lizenz
 

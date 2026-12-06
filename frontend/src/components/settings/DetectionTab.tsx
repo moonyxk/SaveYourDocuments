@@ -57,9 +57,9 @@ function OllamaCard({ settings }: { settings: Json }) {
       intro="Ollama ist ein kostenloses Programm, das ein Sprachmodell auf deinem Computer ausführt. Es hilft bei Angaben, bei denen sich die normale Erkennung unsicher ist."
     >
       <div className="notice good" style={{ marginBottom: "1rem" }}>
-        <strong style={{ color: "var(--text-primary)" }}>Nichts verlässt deinen Computer.</strong> Die Adresse muss auf
-        diesen Computer zeigen (127.0.0.1 oder localhost). Verbindungen ins Internet sind nicht möglich. Es wird nur der
-        erkannte Text eines Dokuments an Ollama auf diesem Computer übergeben.
+        <strong style={{ color: "var(--text-primary)" }}>Diese Ollama-Verarbeitung bleibt lokal.</strong> Die Adresse
+        muss auf diesen Computer zeigen (127.0.0.1 oder localhost). Nur der erkannte Text eines Dokuments wird an
+        Ollama auf diesem Computer übergeben; Verbindungen zu Ollama im Internet sind nicht möglich.
       </div>
       <Switch
         checked={enabled}

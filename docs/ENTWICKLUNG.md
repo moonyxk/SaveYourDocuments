@@ -2,9 +2,9 @@
 
 ## Voraussetzungen
 
-- Python 3.11+ (getestet mit 3.14), Node 20+ (getestet mit 24), Rust stable
+- Python 3.11+ (getestet mit 3.14; Windows-Installer benötigt 3.11 oder 3.12), Node 20+ (getestet mit 24 und 26.14), Rust stable
 - Tesseract 5 mit `deu`, `eng`, `osd` (nur für Entwicklung und Tests; der Installer bringt eigenes mit)
-- Windows-Installer: Visual Studio Build Tools, NSIS
+- Windows-Installer: Visual Studio C++ Build Tools (x64/x86), Windows SDK und Rust-Toolchain `x86_64-pc-windows-msvc`. Die Tauri-CLI lädt bei Bedarf eine passende NSIS-Version herunter; auf der geprüften VM war NSIS 3.13 zusätzlich installiert.
 
 ## Backend
 
@@ -79,7 +79,7 @@ Der Installer ist **nicht signiert**. Windows SmartScreen zeigt deshalb eventuel
 
 ## Version und Update-Prüfung
 
-Die Version steht **nur in `version.txt`** (Projektordner, eine Zeile wie `1.2.3`). Ändere nur diese Datei. Die üblichen Build- und Startbefehle übernehmen sie automatisch nach `backend/syd/__init__.py`, `backend/pyproject.toml`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `frontend/package.json` und `frontend/package-lock.json`: dazu zählen der Backend-Start `python -m syd.main`, `npm run dev`, `npm run build`, `npm run typecheck`, `npm run tauri:dev`, `npm run tauri:build`, CI und `scripts/build-windows.ps1`. Das Synchronisierungsskript ist dabei ein interner Schritt und muss nicht manuell gestartet werden. Tauri-Builds deshalb über `npm run tauri:dev` beziehungsweise `npm run tauri:build` starten; ein direkter `cargo run`-Aufruf umgeht den automatischen Versionsschritt. Ein Test prüft, dass alle Versionsangaben übereinstimmen.
+Die Version steht **nur in `version.txt`** (Projektordner, eine Zeile wie `1.2.3`). Ändere nur diese Datei. Die üblichen Build- und Startbefehle übernehmen sie automatisch nach `backend/syd/__init__.py`, `backend/pyproject.toml`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `frontend/package.json` und `frontend/package-lock.json`: dazu zählen der Backend-Start `python -m syd.main`, `npm run dev`, `npm run build`, `npm run typecheck`, die Tauri-NPM-Hooks, CI und `scripts/build-windows.ps1`. Das Synchronisierungsskript ist dabei ein interner Schritt und muss nicht manuell gestartet werden. Für den vollständigen Windows-Installer `.\scripts\build-windows.ps1` im Repository-Root ausführen. Falls nur der Tauri-Schritt nach vorbereitetem `frontend/dist` und `backend/dist` läuft, zuerst `python scripts\sync-version.py` und dann im Repository-Root `frontend\node_modules\.bin\tauri.cmd build` verwenden. `npm run tauri:build` aus `frontend/` findet in diesem Repository das benachbarte `src-tauri/` nicht; ein direkter `cargo run`-Aufruf umgeht außerdem den automatischen Versionsschritt. Ein Test prüft, dass alle Versionsangaben übereinstimmen.
 
 Der Installer heißt danach `Save Your Documents_<Version>_x64-setup.exe`. Nach dem Commit auf `main` erstellt der Release-Workflow automatisch ein GitHub Release mit Tag `v<Version>` und hängt den Windows-Installer an. Vorabversionen (mit Suffix wie `-beta.1`) werden als „pre-release“ markiert.
 

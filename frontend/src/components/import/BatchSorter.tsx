@@ -144,7 +144,7 @@ export function BatchSorter({
   const previewFile = preview !== null ? byId.get(preview) : undefined;
 
   return (
-    <section className="card" aria-label={`${label}, ${batch.files.length} Dateien`}>
+    <section className="card" aria-label={`${label}, ${plural(batch.files.length, "Datei", "Dateien")}`}>
       <div className="row spread wrap">
         <div>
           <h2 style={{ margin: 0 }}>
