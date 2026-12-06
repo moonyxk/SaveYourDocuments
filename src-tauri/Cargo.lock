@@ -3503,7 +3503,7 @@ dependencies = [
 
 [[package]]
 name = "save-your-documents"
-version = "0.2.3"
+version = "0.2.4-beta"
 dependencies = [
  "rand 0.10.3",
  "sentry",
