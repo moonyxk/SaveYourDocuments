@@ -408,7 +408,7 @@ def extract_deadlines(text: str, doc_date: date | None, today: date) -> list[dic
     if ms:
         start = _first_date(ms.group(1))
     min_term = re.search(
-        r"(?:mindestlaufzeit|vertragslaufzeit|laufzeit)\s*(?:von|:)?\s*(\d{1,3})\s*(monat\w*|jahr\w*)",
+        r"(?:mindestlaufzeit|vertragslaufzeit|laufzeit)\s*+(?:von|:)?\s*+(\d{1,3})\s*+(monat\w*+|jahr\w*+)",
         low,
     )
     end_conf = 0.85
