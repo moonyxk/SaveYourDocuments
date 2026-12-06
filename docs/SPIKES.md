@@ -1,6 +1,6 @@
 # Spike-Ergebnisse (Stand 2026-12-06)
 
-Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). **Eine vollstaendige Abnahme auf Windows 11 fehlt.** Windows-Teilergebnisse sind in `TODO.md` dokumentiert; die Abnahmekriterien aus PLAN.md Abschnitt 5 sind deshalb nur teilweise erfuellt.
+Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). Am 2026-12-06 fand zusaetzlich eine Teilabnahme auf einer Windows-11-Home-VM (Build 26200) statt. **Eine vollstaendige Abnahme auf Windows 11 fehlt weiterhin.** Windows-Ergebnisse und offene Punkte sind in `TODO.md` dokumentiert; die Abnahmekriterien aus PLAN.md Abschnitt 5 sind nur teilweise erfuellt.
 
 ## S2: SQLCipher + FTS5 + Einzeldatei (`backend/syd/vault.py`)
 
@@ -17,11 +17,11 @@ Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher
 | Audit-Log nur IDs | `audit()` akzeptiert nur Ganzzahl-IDs und Feldnamen `[a-z0-9_]`, getestet |
 | Seitengroesse | 8192 funktioniert, muss aber bei **jedem** Oeffnen gesetzt werden (SQLCipher speichert sie nicht) |
 
-**Messung** (`python scripts/bench_blobs.py 500 4`, Zufallsdaten, SSD im Codespace): 500 Fotos a 4 MB = 2097 MB Nutzdaten, Datei 2119 MB (Overhead +1,06 %), Schreiben 128 MB/s, Lesen 437 MB/s, Backup 16,5 s, Integritaetspruefung 12,7 s. Wert fuer Windows und mit echten Scans noch zu messen.
+**Messung** (`python scripts/bench_blobs.py 500 4`, Zufallsdaten, SSD im Codespace): 500 Fotos a 4 MB = 2097 MB Nutzdaten, Datei 2119 MB (Overhead +1,06 %), Schreiben 128 MB/s, Lesen 437 MB/s, Backup 16,5 s, Integritaetspruefung 12,7 s. Die Win11-VM-Messung mit synthetischen Daten steht in `TODO.md`; Ergebnisse mit echten Scans bleiben offen.
 
-**Windows-Teilergebnisse (siehe `TODO.md`):** Windows-Wheel fuer Python 3.11, PyInstaller-Build/Smoke-Test und DPAPI-Rundlauf wurden auf der dokumentierten Testmaschine erfolgreich geprueft.
+**Windows-Teilergebnisse (siehe `TODO.md`):** In der Win11-VM bestanden Ruff/Format und 144 Backend-Tests (1 uebersprungen); Frontend-Typecheck, 7 Tests und Build liefen erfolgreich. DPAPI-Rundlauf und PyInstaller-Sidecar-Smoke-Test (Handshake, UI, Token-Schutz, sauberes Beenden) bestanden. Die BLOB- und 10.000-Dokumente-Benchmarks wurden mit synthetischen Daten ausgefuehrt. Die fruehere Windows-10-Pro-Abnahme mit Python 3.11 und Windows-Wheel ist davon getrennt dokumentiert.
 
-**Noch offen:** vollstaendige Abnahme auf Windows 11, USB-Test (exFAT/NTFS, FAT32-Limit), Oeffnen an einem zweiten PC und Messungen mit echten Scans.
+**Noch offen:** vollstaendige Abnahme auf Windows 11, USB-Test (exFAT/NTFS, FAT32-Limit), Oeffnen an einem zweiten PC und Messungen mit echten Scans. Der vollstaendige Tauri-/NSIS-Build war in der Win11-VM wegen fehlendem `link.exe`/Visual-Studio-Build-Tools nicht moeglich.
 
 ## S5: LocalSend-Empfaenger (`backend/syd/localsend.py`)
 
@@ -37,7 +37,9 @@ Grundlage: Protokoll v2.2 (https://github.com/localsend/protocol), implementiert
 
 **Bekannte Grenze:** LocalSend v2.2 unterstuetzt Client-Zertifikate fuer HTTPS-Registrierungen; SaveYourDocuments verwendet dafuer seine gespeicherte Geraeteidentitaet. Der HTTPS-Empfaenger fordert fuer eingehende Uploads jedoch aktuell kein Client-Zertifikat an. Die Vertrauensliste beruht deshalb weiterhin auf der **behaupteten** Kennung aus der Anfrage und ist faelschbar. Empfehlung: Auto-Annahme erst nach bewusster Aktivierung, im Zweifel immer Rueckfrage. `Receiver(trusted_fingerprints=...)` ist standardmaessig leer.
 
-**Offen:** Test mit der echten LocalSend-App auf dem Handy, Multicast im Heimnetz, Windows-Firewall, tatsaechliches Binden des UDP-Sockets (`start_multicast` ist nur durch einen Handler-Test abgedeckt, nicht in einem echten Netz), PIN-Wiederholungsschutz.
+**Windows-Teilergebnis:** UDP-Port 53317 liess sich in der Win11-VM binden; der Transport startete und stoppte. Ein echter LocalSend-Peer, Discovery/Multicast im Heimnetz und die Windows-Firewall wurden nicht getestet.
+
+**Offen:** Test mit der echten LocalSend-App auf dem Handy, Multicast/Discovery im Heimnetz, Windows-Firewall und PIN-Wiederholungsschutz.
 
 ## M0b: Klickprototyp (`prototype/index.html`)
 
@@ -68,7 +70,9 @@ Verifiziert unter Linux (Codespace):
 - Huelle (Tauri 2): `cargo build` und Start unter Xvfb: Fenster erscheint, Backend wird gestartet (`SYD_READY`, Token) und nach Beenden der Huelle ueber `--parent-pid` wieder beendet.
 - Gefundene und behobene Fehler beim Gesamttest: `/api/shutdown` war vor Einrichtung gesperrt (423); Backend beendete sich nach dem Beenden nicht, solange eine Oberflaeche per WebSocket verbunden war (jetzt Trennung erkannt und `timeout_graceful_shutdown=5`); Abfrage-Schluessel kollidierten zwischen Ansichten (Absturz in Dokumente); die CSP blockierte inline eingebettete Schriften.
 
-**Windows-Status (siehe `TODO.md`):** Installer/Sidecar-Smoke-Test, Installieren/Deinstallieren, Neuinstallation ueber eine laufende Version, Einzelinstanz, Autostart-Run-Eintrag und DPAPI wurden auf Windows 10 Pro (Build 26200) teilweise erfolgreich geprueft. Das ist keine vollstaendige Abnahme auf Windows 11. Offen sind unter anderem Windows-Benachrichtigungen, Firewall-Regel, USB/zweiter PC, echte LocalSend-App und Multicast. S3 und S4 sind offen: Das Gold-Set ist synthetisch (alle Felder 100 %), echte Dokumente wurden noch nicht bewertet. Die LocalSend-Quarantaene liegt bis zur Bestaetigung unverschluesselt unter `staging/localsend`.
+**Windows-11-Teilabnahme (siehe `TODO.md`):** Windows 11 Home Build 26200, Standardkonto ohne Administratorrechte, Wechselmedien oder MSVC. Neben den Backend-/Frontend-Checks bestanden DPAPI, der PyInstaller-Sidecar-Smoke-Test, lokaler UDP-Bind sowie Start/Stop, synthetische OCR- und BLOB-Benchmarks und UI-Workflows mit einem synthetischen Beleg. Die UI-Pruefung fand einen mittleren Fehler (globaler LocalSend-Banner bleibt nach dem Umschalten zunaechst veraltet) und vier niedrige Text-/Accessibility-Befunde. Archivieren, Wiederherstellen, Papierkorb und endgueltiges Loeschen wurden geprueft. Der Ordnerexport war bytegenau; die Sicherung wurde erfolgreich geprueft. Die manuelle Updatepruefung meldete Version 0.2.3 als aktuell. Der ZIP-Download blieb wegen eines von der Browser-Automation abgebrochenen Downloads unbestaetigt.
+
+**Noch offen:** Tauri-/NSIS-Installer und damit Win11-Tray, Autostart, Einzelinstanz und Windows-Benachrichtigungen; Firewall-Regel, USB/zweiter PC, echter LocalSend-Peer und Netz-Discovery; echte Dokumente (synthetischer OCR-`--hard`-Score: 47 %), Code-Signing/SmartScreen und der Updateablauf mit neuerem Release. Fruehere Windows-10-Ergebnisse sind keine Win11-Abnahme. Die LocalSend-Quarantaene liegt bis zur Bestaetigung unverschluesselt unter `staging/localsend`.
 
 ## Arbeitsannahmen fuer die offenen Fragen (PLAN.md Abschnitt 8)
 

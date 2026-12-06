@@ -1,8 +1,39 @@
 # Offene Punkte
 
-Stand: 2026-12-06. Einzelne Windows-Prüfungen sind dokumentiert, eine vollständige Windows-11-Abnahme fehlt. Die priorisierten nächsten Schritte stehen in `rein-todo.md`; Details: `docs/SPIKES.md`, `PLAN.md` Abschnitt 10.
+Stand: 2026-12-06. Auf einer Windows-11-Home-VM (Build 26200) wurde eine Teilabnahme durchgeführt. Eine vollständige Windows-11-Abnahme fehlt weiterhin; priorisierte Restpunkte stehen in `rein-todo.md`, technische Details in `docs/SPIKES.md` und `PLAN.md` Abschnitt 10.
 
-## 1. Tests unter Windows (teilweise durchführbar)
+## 1. Windows-11-VM (2026-12-06)
+
+Umgebung: Windows 11 Home Build 26200, Standardkonto ohne Administratorrechte, CPython 3.12.10, Node 26.14.0, Tesseract 5.5.3 (`deu`, `eng`, `osd`) und Rust 1.100.1. MSVC/`link.exe`, Wechselmedien und ein Zweit-PC waren nicht verfügbar.
+
+### Bestanden
+
+- [x] Backend: `ruff check .`, `ruff format --check .` und `pytest -q`: 144 bestanden, 1 übersprungen (Visual-Studio-Installer nicht verfügbar).
+- [x] Frontend: `npm run typecheck`, `npm test` (7 Tests) und `npm run build`.
+- [x] DPAPI-Rundlauf; PyInstaller-Sidecar-Smoke-Test mit Start/Handshake, UI-Auslieferung, Token-Schutz und sauberem Beenden.
+- [x] LocalSend-UDP-Port 53317 ließ sich binden; der Transport startete und stoppte erfolgreich. Ein echter Peer-/Heimnetztest steht aus.
+- [x] Synthetisches OCR-Gold-Set: Standard 126/133 (95 %), `--noise` 125/133 (94 %), `--photo` 124/133 (93 %), `--hard` 62/133 (47 %). Echte Dokumente wurden nicht getestet.
+- [x] BLOB-Benchmarks: 500 × 4 MiB: 2.097 MB Nutzdaten, 2.120 MB Datei (+1,07 %), Schreiben 60 MB/s, Lesen 363 MB/s, Backup 20,9 s, Integritätsprüfung 11,5 s. 10.000 synthetische Dokumente à 0,01 MiB: 105 MB Nutzdaten, 114 MB Datei (+8,32 %), Schreiben 2 MB/s, Lesen 118 MB/s, Backup 1,9 s, Integritätsprüfung 1,3 s.
+- [x] UI-Abnahme mit synthetischem Beleg im isolierten Archiv: Erststart (8 Tour-Schritte), Import/OCR/Prüfen, manuelle Korrektur, Suche/Filter, Frist, Auswertung, Ordnerexport, Sicherung/Integritätsprüfung, manuelle Updateprüfung sowie Archivieren/Wiederherstellen/Papierkorb/endgültiges Löschen. Die Korrektur blieb nach Abbruch der Neuerkennung erhalten; der Ordnerexport war bytegenau identisch zum Original; der Testbeleg wurde am Ende endgültig gelöscht.
+- [x] Manuelle Updateprüfung gegen öffentliche GitHub-Releases: Version 0.2.3 wurde als aktuell gemeldet. Automatische Updates blieben deaktiviert.
+
+### UI-Befunde und nicht verifizierte Ergebnisse
+
+- [ ] **Medium:** Der globale Empfangs-Banner aktualisiert den LocalSend-Status nach dem Umschalten nicht sofort; Navigation weg und zurück aktualisiert ihn.
+- [ ] **Niedrig (4):** Falsche Einzahl im Import-Accessibility-Namen, falscher Plural im Analytics-Diagrammknopf, widersprüchlicher Hilfetext für den Anzeigenamen-Schalter und widersprüchlicher Hilfetext für den LocalSend-Schalter.
+- [ ] ZIP-Download: Der Dialog wurde erreicht, aber die Browser-Automation meldete einen abgebrochenen Download. Ergebnis unbestätigt; daraus folgt kein belegter Produktfehler.
+
+### Noch offen bzw. in dieser VM blockiert
+
+- [ ] Vollständiger Tauri-/NSIS-Installer: `cargo check --locked` scheiterte an fehlendem `link.exe`/Visual-Studio-Build-Tools. Daher wurden Installer, Tray-Symbol, Autostart, Einzelinstanz und Windows-Benachrichtigungen auf dieser Win11-VM nicht abgenommen. Frühere Windows-10-Ergebnisse ersetzen diese Abnahme nicht.
+- [ ] Windows-Firewall-Regel (UAC/Adminrechte fehlen); USB/exFAT/NTFS, FAT32-Grenze und Öffnen auf einem zweiten PC (keine Wechselmedien/kein Zweit-PC).
+- [ ] LocalSend mit echter App und Peer sowie Discovery/Multicast im Heimnetz.
+- [ ] Code-Signing/SmartScreen sowie „Update verfügbar“ und tatsächlicher Updateablauf mit neuerem Release.
+- [ ] OCR mit echten, anonymisierten Dokumenten; insbesondere ist der synthetische `--hard`-Score von 47 % nicht ausreichend für eine reale Qualitätsaussage.
+
+## 2. Frühere Windows-Installer-Abnahme (als Windows 10 Pro dokumentiert)
+
+Diese Ergebnisse stammen aus einem früheren Lauf und sind keine Windows-11-Abnahme.
 
 - [x] Gebauten NSIS-Installer installieren, starten, deinstallieren
 - [x] Neuinstallation über eine laufende Version
@@ -24,36 +55,37 @@ Autostart-Marker: Der Uninstaller entfernt bei einer vollständigen Deinstallati
 
 Nicht ausgeführt: Firewall-Regel (braucht UAC-Bestätigung, es wurde keine Regel angelegt), Benachrichtigungen (brauchen echte Frist bei entsperrtem Archiv), USB/exFAT/FAT32 (kein Laufwerk, kein zweiter PC), SmartScreen (Installer ist unsigniert, nur Signaturstatus `NotSigned` geprüft).
 
-## 2. LocalSend im echten Netz
+## 3. LocalSend im echten Netz
 
-- [ ] Empfang mit der echten LocalSend-App auf dem Handy
-- [ ] Multicast/Discovery im Heimnetz (UDP-Socket wirklich binden, `start_multicast` ist nur per Handler-Test abgedeckt)
+- [ ] Empfang mit der echten LocalSend-App auf dem Handy und Peer-Discovery/Multicast im Heimnetz. Die lokale UDP-Bindung und Transport-Start/Stop wurden in der Win11-VM getestet, ein echter Netz-Peer nicht.
 - [ ] PIN-Wiederholungsschutz ergänzen und prüfen
 - [ ] Quarantäne unter `staging/localsend` liegt bis zur Bestätigung unverschlüsselt: verschlüsseln oder bewusst akzeptieren
 
-## 3. Erkennung mit echten Dokumenten (S3/S4)
+## 4. Erkennung mit echten Dokumenten (S3/S4)
 
-- [ ] Gold-Set ist synthetisch (alle Felder 100 %): mit echten Fotos/Scans neu messen
+- [x] Synthetisches Gold-Set unter Windows gemessen (Ergebnisse in Abschnitt 1); ein synthetischer Test ersetzt keine echten Dokumente.
+- [ ] Gold-Set aus mindestens 30 echten, anonymisierten Dokumenten mit Soll-Werten erstellen und OCR/Extraktion pro Dokumenttyp bewerten
 - [ ] Erkennungsqualität pro Dokumenttyp prüfen, Schwächen nachbessern
 - [ ] Abnahmekriterien aus `PLAN.md` Abschnitt 5 komplett durchgehen
 
-## 4. Update-Funktion
+## 5. Update-Funktion
 
 - [x] Erstes GitHub-Release angelegt: `v0.2.3` (2026-11-10)
-- [ ] Prüfen: Version erhöhen, Release veröffentlichen, App meldet „Update verfügbar“
-- [ ] Update-Funktion in `PLAN.md` und `docs/SPIKES.md` erwähnen
+- [x] Manuelle Updateprüfung: `v0.2.3` wird als aktuell erkannt; automatische Updates blieben deaktiviert.
+- [ ] Version erhöhen, Release veröffentlichen und „Update verfügbar“ sowie den tatsächlichen Updateablauf mit neuerem Release prüfen
+- [x] Update-Funktion in `PLAN.md` und `docs/SPIKES.md` dokumentiert
 
-## 5. Weitere Punkte aus PLAN.md
+## 6. Weitere Punkte aus PLAN.md
 
 - [x] `scripts/smoke-backend.py` gegen die gebaute Windows-Exe laufen lassen (S1)
 - [ ] Autostart-Fix mit neu gebautem Installer prüfen: deinstallieren (App-Daten behalten), neu installieren und Run-Eintrag kontrollieren
 - [ ] Code-Signing des Installers, SmartScreen prüfen
-- [ ] Performance-Test mit 10.000+ Dokumenten
+- [x] Performance-Test mit 10.000 synthetischen Dokumenten (Messwerte in Abschnitt 1; echte Dokumentverteilungen bleiben unbewertet)
 - [ ] OCR-Vergleich Tesseract gegen Alternativen unter Windows (S4)
 - [ ] Sicherheitsreview formal abhaken (Sidecar nur 127.0.0.1, Token, minimale Tauri-Rechte, LocalSend-Port nur im LAN)
 - [ ] Abnahme der Oberfläche durch Nils
 
-## 6. Entscheidungen von Nils (PLAN.md Abschnitt 8, bis dahin Arbeitsannahmen)
+## 7. Entscheidungen von Nils (PLAN.md Abschnitt 8, bis dahin Arbeitsannahmen)
 
 - [ ] Originalformat: unverändert mit optionalem „Platz sparen“ oder verkleinern?
 - [ ] DESIGN.md-Kontraste auf 4,5:1 anpassen oder unverändert lassen?
@@ -61,14 +93,14 @@ Nicht ausgeführt: Firewall-Regel (braucht UAC-Bestätigung, es wurde keine Rege
 - [ ] Hell-Variante später ergänzen?
 - [ ] Gold-Set (S3): 30 echte Dokumente sammeln und anonymisieren, auch schlechte Handyfotos und mehrseitige Briefe
 
-## 7. Neue Funktion: Weihnachtsmodus
+## 8. Neue Funktion: Weihnachtsmodus
 
 - [ ] Button (an/aus) in den Einstellungen, Zustand als Einstellung speichern
 - [ ] Bei „an“: Weihnachtsmützen (z. B. auf Logo/Symbolen) und Lichterketten (z. B. am oberen Rand und an Karten) passend zum Design anzeigen
 - [ ] Rein dekorativ, lokal (keine externen Bilder), Kontrast und Lesbarkeit bleiben erhalten
 - [ ] Bewegung abschaltbar (`prefers-reduced-motion`)
 
-## 8. Sonstiges
+## 9. Sonstiges
 
 - [ ] Schriften Inter/JetBrains Mono lokal mitliefern (Lizenz prüfen), bisher Systemschrift-Fallback
 - [ ] Offene Fragen aus `PLAN.md` Abschnitt 8 (aktuell Arbeitsannahmen) mit dem Nutzer bestätigen
