@@ -11,6 +11,20 @@ root = Path(SPECPATH).parent
 repo = root.parent
 
 datas, binaries, hiddenimports = [], [], []
+
+# Sentry imports its default integrations dynamically when SENTRY_DSN is set.
+sentry_default_integrations = [
+    "sentry_sdk.integrations.argv",
+    "sentry_sdk.integrations.atexit",
+    "sentry_sdk.integrations.dedupe",
+    "sentry_sdk.integrations.excepthook",
+    "sentry_sdk.integrations.modules",
+    "sentry_sdk.integrations.stdlib",
+    "sentry_sdk.integrations.threading",
+    "sentry_sdk.integrations.unraisablehook",
+]
+hiddenimports += sentry_default_integrations
+
 for pkg in ("sqlcipher3", "pypdfium2", "pypdfium2_raw", "pillow_heif", "uvicorn", "websockets"):
     try:
         d, b, h = collect_all(pkg)

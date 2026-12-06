@@ -21,6 +21,7 @@ ALLOWED_BINARIES = (
     DIST_DIR / "syd-backend.exe",
     DIST_DIR / "syd-backend",
 )
+SMOKE_SENTRY_DSN = "http://public@127.0.0.1:1/1"
 
 
 def _resolve_backend_exe(argv: list[str]) -> Path:
@@ -40,7 +41,13 @@ def main() -> int:
     exe = str(_resolve_backend_exe(sys.argv))
     token = "smoke-token"
     with tempfile.TemporaryDirectory() as data:
-        env = dict(os.environ, SYD_TOKEN=token, SYD_DATA_DIR=data)
+        # Exercise Sentry's dynamic default integrations without contacting a remote service.
+        env = dict(
+            os.environ,
+            SYD_TOKEN=token,
+            SYD_DATA_DIR=data,
+            SENTRY_DSN=SMOKE_SENTRY_DSN,
+        )
         proc = subprocess.Popen(  # NOSONAR
             [exe, "--no-browser", "--no-multicast", "--localsend-port", "0"],
             stdout=subprocess.PIPE,
@@ -62,7 +69,9 @@ def main() -> int:
                 return 1
 
             def call(path: str, method: str = "GET", auth: bool = True):
-                req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method)
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}{path}", method=method
+                )
                 if auth:
                     req.add_header("X-SYD-Token", token)
                 if method == "POST":
@@ -73,7 +82,7 @@ def main() -> int:
             status = json.load(call("/api/status"))
             assert status["state"] == "setup", status
             html = call("/", auth=False).read().decode()
-            assert "<div id=\"root\">" in html, "Oberflaeche wird nicht ausgeliefert"
+            assert '<div id="root">' in html, "Oberflaeche wird nicht ausgeliefert"
             try:
                 call("/api/status", auth=False)
                 print("FEHLER: API ohne Token erreichbar")
@@ -82,7 +91,9 @@ def main() -> int:
                 assert exc.code == 401
             call("/api/shutdown", "POST")
             proc.wait(timeout=20)
-            print("OK: Backend startet, liefert die Oberflaeche aus und beendet sich sauber.")
+            print(
+                "OK: Backend startet, liefert die Oberflaeche aus und beendet sich sauber."
+            )
             return 0
         finally:
             if proc.poll() is None:
