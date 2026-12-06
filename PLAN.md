@@ -414,4 +414,4 @@ Noch offen (Arbeitsannahme bis zur Antwort von Nils: jeweils die Empfehlung, Pro
 
 Das erste GitHub-Release `v0.2.3` wurde am 2026-11-10 veroeffentlicht. `version.txt` steht weiterhin auf `0.2.3`; der aktuelle Entwicklungsstand enthaelt Aenderungen nach diesem Release.
 
-Die priorisierten naechsten Schritte (Punkte 2 bis 4) stehen in `rein-todo.md`. Weitere offene Entscheidungen und Abnahmepunkte stehen in `TODO.md`; technische Ergebnisse in `docs/SPIKES.md`.
+Alle offenen Produktions-Release- und Abnahmepunkte stehen zentral in `TODO.md`; technische Ergebnisse stehen in `docs/SPIKES.md`.

@@ -1,108 +1,54 @@
-# Offene Punkte
+# Produktionsrelease: offene Punkte
 
-Stand: 2026-12-06. Auf einer Windows-11-Home-VM (Build 26200) wurde eine Teilabnahme durchgeführt. Eine vollständige Windows-11-Abnahme fehlt weiterhin; priorisierte Restpunkte stehen in `rein-todo.md`, technische Details in `docs/SPIKES.md` und `PLAN.md` Abschnitt 10.
+Stand: 2026-12-06. Repository: `main` bei `046c035`. `version.txt` steht auf `0.2.3`; das letzte GitHub-Release ist `v0.2.3` vom 10.11.2026. CI und CodeQL sind für diesen Commit erfolgreich. Der vollständige Windows-11-Installer-Abnahmelauf fehlt.
 
-## 1. Windows-11-VM (2026-12-06)
+Diese Datei ist die zentrale Liste der noch offenen Release-Arbeiten. Abgeschlossene Tests und technische Ergebnisse stehen in `docs/SPIKES.md`. Eine Änderung von `version.txt` auf `main` startet automatisch den Release-Workflow; die Version daher erst nach den Abnahmen erhöhen.
 
-Umgebung: Windows 11 Home Build 26200, Standardkonto ohne Administratorrechte, CPython 3.12.10, Node 26.14.0, Tesseract 5.5.3 (`deu`, `eng`, `osd`) und Rust 1.100.1. MSVC/`link.exe`, Wechselmedien und ein Zweit-PC waren nicht verfügbar.
+## Release-Gates
 
-### Bestanden
+### Windows-11-Installer und Bedienung
 
-- [x] Backend: `ruff check .`, `ruff format --check .` und `pytest -q`: 144 bestanden, 1 übersprungen (Visual-Studio-Installer nicht verfügbar).
-- [x] Frontend: `npm run typecheck`, `npm test` (7 Tests) und `npm run build`.
-- [x] DPAPI-Rundlauf; PyInstaller-Sidecar-Smoke-Test mit Start/Handshake, UI-Auslieferung, Token-Schutz und sauberem Beenden.
-- [x] LocalSend-UDP-Port 53317 ließ sich binden; der Transport startete und stoppte erfolgreich. Zusätzlich wurde eine synthetische PNG mit einem LocalSend-v2.2-Client über HTTPS/Loopback übertragen: Zertifikatsfingerabdruck geprüft, unbekanntes Gerät in der UI ohne Vertrauensspeicherung angenommen und SHA-256 der gestagten Datei verglichen. Ein echter Peer-/Heimnetztest steht aus.
-- [x] Synthetisches OCR-Gold-Set: Standard 126/133 (95 %), `--noise` 125/133 (94 %), `--photo` 124/133 (93 %), `--hard` 62/133 (47 %). Echte Dokumente wurden nicht getestet.
-- [x] BLOB-Benchmarks: 500 × 4 MiB: 2.097 MB Nutzdaten, 2.120 MB Datei (+1,07 %), Schreiben 60 MB/s, Lesen 363 MB/s, Backup 20,9 s, Integritätsprüfung 11,5 s. 10.000 synthetische Dokumente à 0,01 MiB: 105 MB Nutzdaten, 114 MB Datei (+8,32 %), Schreiben 2 MB/s, Lesen 118 MB/s, Backup 1,9 s, Integritätsprüfung 1,3 s.
-- [x] UI-Abnahme mit synthetischem Beleg im isolierten Archiv: Erststart (8 Tour-Schritte), Import/OCR/Prüfen, manuelle Korrektur, Suche/Filter, Frist, Auswertung, Ordnerexport, Sicherung/Integritätsprüfung, manuelle Updateprüfung sowie Archivieren/Wiederherstellen/Papierkorb/endgültiges Löschen. Die Korrektur blieb nach Abbruch der Neuerkennung erhalten; der Ordnerexport war bytegenau identisch zum Original; der Testbeleg wurde am Ende endgültig gelöscht.
-- [x] Sicherung/Wiederherstellung: Über „Jetzt sichern“ wurde eine 573.440-Byte-Sicherung im isolierten Archiv erstellt. Eine Kopie in einem frischen Datenverzeichnis ließ sich über `/api/setup/open-existing` mit dem Wiederherstellungsschlüssel öffnen; das eine synthetische Dokument stimmte bei Firma, Datum und Betrag überein. Kein Wechselmedium oder Zweit-PC beteiligt.
-- [x] ZIP-Antwort: Die UI löste den Export aus und der Loopback-Endpunkt antwortete mit HTTP 200 (`application/zip`). Die Browser-Automation brach den Dateidownload ab; dieselbe Anfrage wurde lokal gespeichert und geprüft: gültiges ZIP mit 105.176 Byte, genau einem Eintrag und passender PNG-Signatur; SHA-256 stimmt mit der synthetischen Quelldatei überein.
-- [x] Manuelle Updateprüfung gegen öffentliche GitHub-Releases: Version 0.2.3 wurde als aktuell gemeldet. Automatische Updates blieben deaktiviert.
+- [ ] Tauri-/NSIS-Installer auf Windows 11 mit MSVC/`link.exe` bauen und den Installer auf Windows 11 abnehmen. Der letzte Win11-Build war wegen fehlendem `link.exe` nicht möglich; die frühere Windows-10-Abnahme ersetzt diese Prüfung nicht.
+- [ ] Installieren, aktualisieren, erneut installieren und deinstallieren; dabei Tray, Autostart, Einzelinstanz und Windows-Benachrichtigungen prüfen. Den Autostart-Fix mit einem neu gebauten Installer testen: deinstallieren, App-Daten behalten, neu installieren und den Run-Eintrag kontrollieren.
+- [ ] Firewall-Regel mit den erforderlichen UAC-/Administratorrechten einrichten und testen.
+- [ ] ZIP-Export im normalen Windows-Browser bis zur gespeicherten Datei prüfen. Die API-Antwort und der ZIP-Inhalt sind geprüft; der Browserdownload blieb unbestätigt.
 
-### UI-Befunde und nicht verifizierte Ergebnisse
+### LocalSend und Sicherheitsprüfung
 
-- [ ] **Medium:** Der globale Empfangs-Banner aktualisiert den LocalSend-Status nach dem Umschalten nicht sofort; Navigation weg und zurück aktualisiert ihn.
-- [ ] **Niedrig (4):** Falsche Einzahl im Import-Accessibility-Namen, falscher Plural im Analytics-Diagrammknopf, widersprüchlicher Hilfetext für den Anzeigenamen-Schalter und widersprüchlicher Hilfetext für den LocalSend-Schalter.
-- [ ] ZIP-Download bis zur Windows-Dateiablage: Die Browser-Automation meldete einen abgebrochenen Download. API-Antwort und ZIP-Inhalt sind geprüft; ob der normale Browser den Download auf Datenträger speichert, bleibt offen. Kein belegter Produktfehler.
+- [ ] Empfang mit der offiziellen LocalSend-App auf einem Handy sowie Peer-Discovery/Multicast im Heimnetz testen; Loopback-Tests ersetzen diese Abnahme nicht.
+- [ ] PIN-Wiederholungsschutz implementieren und testen.
+- [ ] Entscheiden, ob die bis zur Importbestätigung unverschlüsselte Quarantäne unter `staging/localsend` akzeptabel ist; andernfalls die Staging-Dateien schützen.
+- [ ] Sicherheitsreview abschließen und dokumentieren: Sidecar nur auf Loopback, Token-Schutz, minimale Tauri-Rechte und LocalSend-Port nur im lokalen Netz.
 
-### Noch offen bzw. in dieser VM blockiert
+### OCR und Erkennungsqualität
 
-- [ ] Vollständiger Tauri-/NSIS-Installer: `cargo check --locked` scheiterte an fehlendem `link.exe`/Visual-Studio-Build-Tools. Daher wurden Installer, Tray-Symbol, Autostart, Einzelinstanz und Windows-Benachrichtigungen auf dieser Win11-VM nicht abgenommen. Frühere Windows-10-Ergebnisse ersetzen diese Abnahme nicht.
-- [ ] Windows-Firewall-Regel (UAC/Adminrechte fehlen); USB/exFAT/NTFS, FAT32-Grenze und Öffnen auf einem zweiten PC (keine Wechselmedien/kein Zweit-PC). Der Software-Sicherungsrundlauf ist oben mit synthetischen Daten geprüft.
-- [ ] LocalSend mit echter App und Peer sowie Discovery/Multicast im Heimnetz; die Loopback-Clientsimulation ersetzt diese Abnahme nicht.
-- [ ] Code-Signing/SmartScreen sowie „Update verfügbar“ und tatsächlicher Updateablauf mit neuerem Release.
-- [ ] OCR mit echten, anonymisierten Dokumenten; insbesondere ist der synthetische `--hard`-Score von 47 % nicht ausreichend für eine reale Qualitätsaussage.
+- [ ] Gold-Set aus mindestens 30 echten, anonymisierten Dokumenten mit Soll-Werten erstellen (verschiedene Dokumenttypen, schlechte Handyfotos, mehrseitige Briefe und Fristen).
+- [ ] Erkennungsqualität pro Feld und Dokumenttyp bewerten, Zielwerte festlegen und erkannte Schwächen nachbessern. Der synthetische `--hard`-Lauf erreichte 47 % und belegt keine Qualität mit echten Dokumenten.
+- [ ] Tesseract unter Windows mit Alternativen vergleichen und Laufzeit auf Zielhardware bewerten.
+- [ ] Verbleibende Spike- und M8-Abnahmekriterien aus `PLAN.md` vollständig abgleichen; offene Fehlerfälle gezielt testen (beschädigte Scans, leere OCR, nicht erreichbares Ollama sowie Importabbruch/Wiederaufnahme).
 
-## 2. Frühere Windows-Installer-Abnahme (als Windows 10 Pro dokumentiert)
+### Datensicherung und Wiederherstellung
 
-Diese Ergebnisse stammen aus einem früheren Lauf und sind keine Windows-11-Abnahme.
+- [ ] Sicherung auf physischem Wechselmedium und Wiederherstellung auf einem zweiten PC testen; exFAT/NTFS, FAT32-Dateigrößenlimit sowie Wiederherstellungsschlüssel/Passwort abdecken. Der bisherige Software-Rundlauf mit synthetischen Daten ersetzt diese Prüfung nicht.
 
-- [x] Gebauten NSIS-Installer installieren, starten, deinstallieren
-- [x] Neuinstallation über eine laufende Version
-- [x] PyInstaller-Dienst: baut und startet er (Windows-Wheel für `sqlcipher3`, gewählte Python-Version)
-- [x] Tray-Symbol, Autostart, Einzelinstanz (Tray nur indirekt: Start bricht bei Fehler ab, Fenster-Schließen lässt Prozess und Backend laufen; Symbol selbst bitte einmal per Auge prüfen)
-- [ ] Windows-Benachrichtigungen
-- [x] Schlüssel an das Windows-Konto binden (DPAPI)
-- [ ] Windows-Firewall-Regel für LocalSend
-- [x] Signaturstatus des Installers geprüft (`NotSigned`); SmartScreen-Akzeptanz bleibt offen
-- [x] „Release-Seite öffnen“ öffnet den Standardbrowser (`webbrowser.open`)
-- [ ] USB-Test: Archiv auf exFAT/NTFS, FAT32-Limit, Öffnen an einem zweiten PC
-- [x] Blob-Benchmark auf Windows (`python scripts/bench_blobs.py 500 4`)
+### Signierung, Datenschutz und Updates
 
-Windows-Lauf (01.11.2026, Python 3.11): Backend 84 bestanden, 3 übersprungen; Ruff und Frontend-Build erfolgreich. DPAPI-Rundlauf erfolgreich. Der Blob-Benchmark mit 500 Fotos à 4 MB ergab 123 MB/s Schreiben, 406 MB/s Lesen und einen erfolgreichen Integritätstest.
+- [ ] Installer signieren und Signatur sowie SmartScreen-Verhalten auf Windows prüfen.
+- [ ] Datenschutzrichtlinie für Telemetrie festlegen und Nutzertexte angleichen: Produktivversionen senden bereinigte Sentry-Diagnosen und anonyme Sitzungsdaten; README/Entwicklungsdoku beschreiben das, während `docs/ANLEITUNG.md` „Nichts verlässt deinen Computer“ und `PLAN.md` „Keine Telemetrie“ behaupten. Telemetrie deaktivieren oder die Hinweise korrekt und verständlich formulieren.
+- [ ] Nach Abschluss der Abnahmen `version.txt` erhöhen, synchronisierte Manifeste prüfen und ein neues Release veröffentlichen. Danach „Update verfügbar“ und den tatsächlichen manuellen Updateablauf mit neuer Version testen; das Programm installiert Updates nicht automatisch.
 
-Installer-Lauf (Windows 10 Pro 26200, ohne Administratorrechte, Python 3.11.15; Rust, NSIS, Tesseract, MSVC Build Tools per winget nachinstalliert): `scripts/build-windows.ps1` baut Installer (71,5 MiB, unsigniert). `smoke-backend.py` gegen die gebaute Exe: OK. Stiller Install, Start (Fenster, ein Backend, nur 127.0.0.1), zweiter Start (beendet sich, Einzelinstanz), Neuinstallation über die laufende App und Deinstallation bei laufender App (Prozesse beendet, Ordner und Registry-Eintrag weg) liefen fehlerfrei. Autostart-Run-Eintrag beim ersten Start gesetzt. Gefundener und behobener Fehler: Das eingefrorene Backend startete nicht (`DLL load failed while importing _ssl`), weil PyInstaller die OpenSSL-DLL von Tesseract aus dem PATH statt der von Python einsammelte (Fix in `backend/packaging/syd-backend.spec`).
+## Weitere Abnahmen vor Freigabe
 
-Autostart-Marker: Der Uninstaller entfernt bei einer vollständigen Deinstallation jetzt zusätzlich `autostart-eingerichtet`, ohne die übrigen App-Daten zu löschen. Damit kann eine spätere Installation Autostart erneut einrichten. Ein erneuter Test mit dem gebauten Installer steht noch aus.
+- [ ] Mittleren UI-Befund beheben: Der globale Empfangs-Banner übernimmt LocalSend-Schalteränderungen nicht sofort.
+- [ ] Vier niedrige UI-/Accessibility-Befunde beheben: falsche Einzahl im Import-Accessibility-Namen, falscher Plural im Analytics-Diagrammknopf sowie widersprüchliche Hilfetexte für Anzeigename und LocalSend.
+- [ ] Oberfläche durch den vorgesehenen Nutzer abnehmen.
+- [ ] Produktentscheidungen bestätigen: Originalformat bzw. optionale Komprimierung, Kontrastkorrekturen, Standardschriftgröße und ob ein Hellmodus zum Releaseumfang gehört.
+- [ ] Inter/JetBrains Mono lokal mitliefern und Lizenzen prüfen oder den Systemschrift-Fallback ausdrücklich als Releaseentscheidung bestätigen.
 
-Nicht ausgeführt: Firewall-Regel (braucht UAC-Bestätigung, es wurde keine Regel angelegt), Benachrichtigungen (brauchen echte Frist bei entsperrtem Archiv), USB/exFAT/FAT32 (kein Laufwerk, kein zweiter PC), SmartScreen (Installer ist unsigniert, nur Signaturstatus `NotSigned` geprüft).
+## Wartung, nicht unmittelbar release-blockierend
 
-## 3. LocalSend im echten Netz
+- [ ] Dependabot-Update-Lauf `47651797966` untersuchen und erneut ausführen: Der Cargo-Update-Lauf für `glib` schlug mit einem Fehler beim Parsen von `GITHUB_REGISTRIES_PROXY` fehl. CI und CodeQL auf demselben Commit waren erfolgreich.
 
-- [ ] Empfang mit der echten LocalSend-App auf dem Handy und Peer-Discovery/Multicast im Heimnetz. Die lokale UDP-Bindung und Transport-Start/Stop wurden in der Win11-VM getestet, ein echter Netz-Peer nicht.
-- [ ] PIN-Wiederholungsschutz ergänzen und prüfen
-- [ ] Quarantäne unter `staging/localsend` liegt bis zur Bestätigung unverschlüsselt: verschlüsseln oder bewusst akzeptieren
+## Optional, nur falls im Releaseumfang
 
-## 4. Erkennung mit echten Dokumenten (S3/S4)
-
-- [x] Synthetisches Gold-Set unter Windows gemessen (Ergebnisse in Abschnitt 1); ein synthetischer Test ersetzt keine echten Dokumente.
-- [ ] Gold-Set aus mindestens 30 echten, anonymisierten Dokumenten mit Soll-Werten erstellen und OCR/Extraktion pro Dokumenttyp bewerten
-- [ ] Erkennungsqualität pro Dokumenttyp prüfen, Schwächen nachbessern
-- [ ] Abnahmekriterien aus `PLAN.md` Abschnitt 5 komplett durchgehen
-
-## 5. Update-Funktion
-
-- [x] Erstes GitHub-Release angelegt: `v0.2.3` (2026-11-10)
-- [x] Manuelle Updateprüfung: `v0.2.3` wird als aktuell erkannt; automatische Updates blieben deaktiviert.
-- [ ] Version erhöhen, Release veröffentlichen und „Update verfügbar“ sowie den tatsächlichen Updateablauf mit neuerem Release prüfen
-- [x] Update-Funktion in `PLAN.md` und `docs/SPIKES.md` dokumentiert
-
-## 6. Weitere Punkte aus PLAN.md
-
-- [x] `scripts/smoke-backend.py` gegen die gebaute Windows-Exe laufen lassen (S1)
-- [ ] Autostart-Fix mit neu gebautem Installer prüfen: deinstallieren (App-Daten behalten), neu installieren und Run-Eintrag kontrollieren
-- [ ] Code-Signing des Installers, SmartScreen prüfen
-- [x] Performance-Test mit 10.000 synthetischen Dokumenten (Messwerte in Abschnitt 1; echte Dokumentverteilungen bleiben unbewertet)
-- [ ] OCR-Vergleich Tesseract gegen Alternativen unter Windows (S4)
-- [ ] Sicherheitsreview formal abhaken (Sidecar nur 127.0.0.1, Token, minimale Tauri-Rechte, LocalSend-Port nur im LAN)
-- [ ] Abnahme der Oberfläche durch Nils
-
-## 7. Entscheidungen von Nils (PLAN.md Abschnitt 8, bis dahin Arbeitsannahmen)
-
-- [ ] Originalformat: unverändert mit optionalem „Platz sparen“ oder verkleinern?
-- [ ] DESIGN.md-Kontraste auf 4,5:1 anpassen oder unverändert lassen?
-- [ ] Schriftgröße: 14 px oder 16 px mit einstellbarer Größe?
-- [ ] Hell-Variante später ergänzen?
-- [ ] Gold-Set (S3): 30 echte Dokumente sammeln und anonymisieren, auch schlechte Handyfotos und mehrseitige Briefe
-
-## 8. Neue Funktion: Weihnachtsmodus
-
-- [ ] Button (an/aus) in den Einstellungen, Zustand als Einstellung speichern
-- [ ] Bei „an“: Weihnachtsmützen (z. B. auf Logo/Symbolen) und Lichterketten (z. B. am oberen Rand und an Karten) passend zum Design anzeigen
-- [ ] Rein dekorativ, lokal (keine externen Bilder), Kontrast und Lesbarkeit bleiben erhalten
-- [ ] Bewegung abschaltbar (`prefers-reduced-motion`)
-
-## 9. Sonstiges
-
-- [ ] Schriften Inter/JetBrains Mono lokal mitliefern (Lizenz prüfen), bisher Systemschrift-Fallback
-- [ ] Offene Fragen aus `PLAN.md` Abschnitt 8 (aktuell Arbeitsannahmen) mit dem Nutzer bestätigen
+- [ ] Weihnachtsmodus umsetzen: Einstellung zum Ein-/Ausschalten, lokale Dekoration, ausreichender Kontrast und Beachtung von `prefers-reduced-motion`.
