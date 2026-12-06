@@ -11,23 +11,25 @@ Umgebung: Windows 11 Home Build 26200, Standardkonto ohne Administratorrechte, C
 - [x] Backend: `ruff check .`, `ruff format --check .` und `pytest -q`: 144 bestanden, 1 übersprungen (Visual-Studio-Installer nicht verfügbar).
 - [x] Frontend: `npm run typecheck`, `npm test` (7 Tests) und `npm run build`.
 - [x] DPAPI-Rundlauf; PyInstaller-Sidecar-Smoke-Test mit Start/Handshake, UI-Auslieferung, Token-Schutz und sauberem Beenden.
-- [x] LocalSend-UDP-Port 53317 ließ sich binden; der Transport startete und stoppte erfolgreich. Ein echter Peer-/Heimnetztest steht aus.
+- [x] LocalSend-UDP-Port 53317 ließ sich binden; der Transport startete und stoppte erfolgreich. Zusätzlich wurde eine synthetische PNG mit einem LocalSend-v2.2-Client über HTTPS/Loopback übertragen: Zertifikatsfingerabdruck geprüft, unbekanntes Gerät in der UI ohne Vertrauensspeicherung angenommen und SHA-256 der gestagten Datei verglichen. Ein echter Peer-/Heimnetztest steht aus.
 - [x] Synthetisches OCR-Gold-Set: Standard 126/133 (95 %), `--noise` 125/133 (94 %), `--photo` 124/133 (93 %), `--hard` 62/133 (47 %). Echte Dokumente wurden nicht getestet.
 - [x] BLOB-Benchmarks: 500 × 4 MiB: 2.097 MB Nutzdaten, 2.120 MB Datei (+1,07 %), Schreiben 60 MB/s, Lesen 363 MB/s, Backup 20,9 s, Integritätsprüfung 11,5 s. 10.000 synthetische Dokumente à 0,01 MiB: 105 MB Nutzdaten, 114 MB Datei (+8,32 %), Schreiben 2 MB/s, Lesen 118 MB/s, Backup 1,9 s, Integritätsprüfung 1,3 s.
 - [x] UI-Abnahme mit synthetischem Beleg im isolierten Archiv: Erststart (8 Tour-Schritte), Import/OCR/Prüfen, manuelle Korrektur, Suche/Filter, Frist, Auswertung, Ordnerexport, Sicherung/Integritätsprüfung, manuelle Updateprüfung sowie Archivieren/Wiederherstellen/Papierkorb/endgültiges Löschen. Die Korrektur blieb nach Abbruch der Neuerkennung erhalten; der Ordnerexport war bytegenau identisch zum Original; der Testbeleg wurde am Ende endgültig gelöscht.
+- [x] Sicherung/Wiederherstellung: Über „Jetzt sichern“ wurde eine 573.440-Byte-Sicherung im isolierten Archiv erstellt. Eine Kopie in einem frischen Datenverzeichnis ließ sich über `/api/setup/open-existing` mit dem Wiederherstellungsschlüssel öffnen; das eine synthetische Dokument stimmte bei Firma, Datum und Betrag überein. Kein Wechselmedium oder Zweit-PC beteiligt.
+- [x] ZIP-Antwort: Die UI löste den Export aus und der Loopback-Endpunkt antwortete mit HTTP 200 (`application/zip`). Die Browser-Automation brach den Dateidownload ab; dieselbe Anfrage wurde lokal gespeichert und geprüft: gültiges ZIP mit 105.176 Byte, genau einem Eintrag und passender PNG-Signatur; SHA-256 stimmt mit der synthetischen Quelldatei überein.
 - [x] Manuelle Updateprüfung gegen öffentliche GitHub-Releases: Version 0.2.3 wurde als aktuell gemeldet. Automatische Updates blieben deaktiviert.
 
 ### UI-Befunde und nicht verifizierte Ergebnisse
 
 - [ ] **Medium:** Der globale Empfangs-Banner aktualisiert den LocalSend-Status nach dem Umschalten nicht sofort; Navigation weg und zurück aktualisiert ihn.
 - [ ] **Niedrig (4):** Falsche Einzahl im Import-Accessibility-Namen, falscher Plural im Analytics-Diagrammknopf, widersprüchlicher Hilfetext für den Anzeigenamen-Schalter und widersprüchlicher Hilfetext für den LocalSend-Schalter.
-- [ ] ZIP-Download: Der Dialog wurde erreicht, aber die Browser-Automation meldete einen abgebrochenen Download. Ergebnis unbestätigt; daraus folgt kein belegter Produktfehler.
+- [ ] ZIP-Download bis zur Windows-Dateiablage: Die Browser-Automation meldete einen abgebrochenen Download. API-Antwort und ZIP-Inhalt sind geprüft; ob der normale Browser den Download auf Datenträger speichert, bleibt offen. Kein belegter Produktfehler.
 
 ### Noch offen bzw. in dieser VM blockiert
 
 - [ ] Vollständiger Tauri-/NSIS-Installer: `cargo check --locked` scheiterte an fehlendem `link.exe`/Visual-Studio-Build-Tools. Daher wurden Installer, Tray-Symbol, Autostart, Einzelinstanz und Windows-Benachrichtigungen auf dieser Win11-VM nicht abgenommen. Frühere Windows-10-Ergebnisse ersetzen diese Abnahme nicht.
-- [ ] Windows-Firewall-Regel (UAC/Adminrechte fehlen); USB/exFAT/NTFS, FAT32-Grenze und Öffnen auf einem zweiten PC (keine Wechselmedien/kein Zweit-PC).
-- [ ] LocalSend mit echter App und Peer sowie Discovery/Multicast im Heimnetz.
+- [ ] Windows-Firewall-Regel (UAC/Adminrechte fehlen); USB/exFAT/NTFS, FAT32-Grenze und Öffnen auf einem zweiten PC (keine Wechselmedien/kein Zweit-PC). Der Software-Sicherungsrundlauf ist oben mit synthetischen Daten geprüft.
+- [ ] LocalSend mit echter App und Peer sowie Discovery/Multicast im Heimnetz; die Loopback-Clientsimulation ersetzt diese Abnahme nicht.
 - [ ] Code-Signing/SmartScreen sowie „Update verfügbar“ und tatsächlicher Updateablauf mit neuerem Release.
 - [ ] OCR mit echten, anonymisierten Dokumenten; insbesondere ist der synthetische `--hard`-Score von 47 % nicht ausreichend für eine reale Qualitätsaussage.
 

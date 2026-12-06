@@ -1,6 +1,6 @@
 # PLAN: Save Your Documents
 
-Stand: 2026-12-06 | Version 7 | Status: M0b bis M8 funktional umgesetzt; Linux-Tests und CI vorhanden. Teilabnahme auf Windows 11 Home Build 26200: Backend/Frontend, DPAPI, PyInstaller-Sidecar-Smoke-Test, synthetische OCR-/BLOB-Benchmarks und UI-Ablauf bestanden. Der Tauri-/NSIS-Build scheiterte in der VM an fehlendem `link.exe`; fruehere Windows-10-Ergebnisse bleiben davon getrennt. Offen: vollstaendige Windows-/LocalSend-Abnahme, echte Dokumente (S3/S4), Code-Signing, Updateablauf und Behebung der UI-Befunde.
+Stand: 2026-12-06 | Version 7 | Status: M0b bis M8 funktional umgesetzt; Linux-Tests und CI vorhanden. Teilabnahme auf Windows 11 Home Build 26200: Backend/Frontend, DPAPI, PyInstaller-Sidecar-Smoke-Test, synthetische OCR-/BLOB-Benchmarks, UI-Ablauf, Software-Backup/Restore und LocalSend-Loopback-Client bestanden. ZIP-Antwort und Inhalt sind verifiziert; die Browser-Dateiablage bleibt unbestaetigt. Der Tauri-/NSIS-Build scheiterte in der VM an fehlendem `link.exe`; fruehere Windows-10-Ergebnisse bleiben davon getrennt. Offen: vollstaendige Windows-/LocalSend-Abnahme, echte Dokumente (S3/S4), Code-Signing, Updateablauf und Behebung der UI-Befunde.
 
 ## 1. Ziel
 
@@ -410,7 +410,7 @@ Noch offen (Arbeitsannahme bis zur Antwort von Nils: jeweils die Empfehlung, Pro
 
 ## 10. Naechster Schritt
 
-**Stand 2026-12-06:** M0b bis M8 sind funktional umgesetzt. Linux-Tests und CI decken Backend, Oberflaeche und Rust-Huelle ab. In der Windows-11-Home-VM (Build 26200) bestanden 144 Backend-Tests (1 uebersprungen), Ruff/Format, Frontend-Typecheck/7 Tests/Build, DPAPI, PyInstaller-Sidecar-Smoke-Test, synthetische OCR- und BLOB-Benchmarks sowie UI-Workflows. Der OCR-`--hard`-Lauf erreichte 47 %; echte Dokumente fehlen. `cargo check --locked` und damit der vollstaendige Tauri-/NSIS-Build waren wegen fehlendem `link.exe` nicht moeglich. Fruehere Windows-10-Installerresultate sind separat zu betrachten. Details, UI-Befunde und offene Tests stehen in `TODO.md`.
+**Stand 2026-12-06:** M0b bis M8 sind funktional umgesetzt. Linux-Tests und CI decken Backend, Oberflaeche und Rust-Huelle ab. In der Windows-11-Home-VM (Build 26200) bestanden 144 Backend-Tests (1 uebersprungen), Ruff/Format, Frontend-Typecheck/7 Tests/Build, DPAPI, PyInstaller-Sidecar-Smoke-Test, synthetische OCR- und BLOB-Benchmarks sowie UI-Workflows. Zusaetzlich bestanden UI-Sicherung und Restore in ein frisches Datenverzeichnis sowie eine LocalSend-v2.2-Loopback-Uebertragung mit UI-Annahme und SHA-256-Pruefung. Die ZIP-API lieferte HTTP 200 und ein geprueftes Archiv; die Browser-Dateiablage blieb unbestaetigt. Der OCR-`--hard`-Lauf erreichte 47 %; echte Dokumente fehlen. `cargo check --locked` und damit der vollstaendige Tauri-/NSIS-Build waren wegen fehlendem `link.exe` nicht moeglich. Fruehere Windows-10-Installerresultate sind separat zu betrachten. Details, UI-Befunde und offene Tests stehen in `TODO.md`.
 
 Das erste GitHub-Release `v0.2.3` wurde am 2026-11-10 veroeffentlicht. `version.txt` steht weiterhin auf `0.2.3`; der aktuelle Entwicklungsstand enthaelt Aenderungen nach diesem Release.
 

@@ -10,8 +10,9 @@ Stand: 2026-12-06. Die Teilabnahme der Windows-11-Home-VM und ihre Ergebnisse st
 ## 2. Windows- und LocalSend-Abnahme
 
 - [ ] Tauri-/NSIS-Installer auf Windows 11 mit MSVC/`link.exe` bauen und Installer, Tray, Autostart, Einzelinstanz sowie Benachrichtigungen abnehmen. Die frühere Windows-10-Abnahme genügt dafür nicht.
-- [ ] Windows-Firewall-Regel sowie USB-/Backup-Test (exFAT/NTFS, FAT32-Grenze, Öffnen auf einem zweiten PC)
-- [ ] Empfang und Multicast/Discovery mit der echten LocalSend-App im Heimnetz testen; lokaler UDP-Bindungs- und Start/Stop-Test ist bereits erfolgt.
+- [ ] Windows-Firewall-Regel sowie physischer Wechselmedien-/Zweit-PC-Test (exFAT/NTFS, FAT32-Grenze, Sicherung auf einem anderen Datenträger und Wiederherstellung auf einem zweiten PC). Der Software-Rundlauf aus UI-Sicherung und Öffnen einer Kopie in einem frischen Datenverzeichnis wurde mit synthetischen Daten bestanden (siehe `TODO.md`).
+- [ ] ZIP-Download bis zur normalen Windows-Dateiablage verifizieren. UI-Anfrage, HTTP-200-ZIP-Antwort, ZIP-Eintrag und SHA-256 sind geprüft; die Browser-Automation brach das Speichern ab.
+- [ ] Empfang und Multicast/Discovery mit der echten LocalSend-App im Heimnetz testen. Ein v2.2-Loopback-Client übertrug eine synthetische PNG; UI-Annahme ohne Gerätevertrauen, Staging und SHA-256-Prüfung bestanden (siehe `TODO.md`).
 - [ ] PIN-Wiederholungsschutz ergänzen und testen
 - [ ] Entscheiden, ob die bis zur Bestätigung unverschlüsselte LocalSend-Quarantäne akzeptabel ist oder geändert werden muss
 
