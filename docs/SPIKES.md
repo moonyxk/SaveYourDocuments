@@ -1,6 +1,6 @@
-# Spike-Ergebnisse (Stand 2026-11-01)
+# Spike-Ergebnisse (Stand 2026-12-06)
 
-Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). **Nichts davon ist auf Windows 11 geprueft.** Die Abnahmekriterien aus PLAN.md Abschnitt 5 sind deshalb nur teilweise erfuellt.
+Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher3-wheels`). **Eine vollstaendige Abnahme auf Windows 11 fehlt.** Windows-Teilergebnisse sind in `TODO.md` dokumentiert; die Abnahmekriterien aus PLAN.md Abschnitt 5 sind deshalb nur teilweise erfuellt.
 
 ## S2: SQLCipher + FTS5 + Einzeldatei (`backend/syd/vault.py`)
 
@@ -19,8 +19,9 @@ Entwicklungsumgebung: Linux (Codespace), Python 3.14, SQLCipher 4.12 (`sqlcipher
 
 **Messung** (`python scripts/bench_blobs.py 500 4`, Zufallsdaten, SSD im Codespace): 500 Fotos a 4 MB = 2097 MB Nutzdaten, Datei 2119 MB (Overhead +1,06 %), Schreiben 128 MB/s, Lesen 437 MB/s, Backup 16,5 s, Integritaetspruefung 12,7 s. Wert fuer Windows und mit echten Scans noch zu messen.
 
-**Offen (nur Windows pruefbar):** Windows-Wheel fuer die gewaehlte Python-Version, PyInstaller-Einbindung, Schluessel an das Windows-Konto binden (DPAPI), USB-Test (exFAT/NTFS, FAT32-Limit), Oeffnen an einem zweiten PC.
-Die Schluesselbindung ist bewusst noch nicht implementiert: `Vault.open` nimmt den Schluessel entgegen, die Quelle (DPAPI) kommt in M1 hinter einer kleinen Schnittstelle.
+**Windows-Teilergebnisse (siehe `TODO.md`):** Windows-Wheel fuer Python 3.11, PyInstaller-Build/Smoke-Test und DPAPI-Rundlauf wurden auf der dokumentierten Testmaschine erfolgreich geprueft.
+
+**Noch offen:** vollstaendige Abnahme auf Windows 11, USB-Test (exFAT/NTFS, FAT32-Limit), Oeffnen an einem zweiten PC und Messungen mit echten Scans.
 
 ## S5: LocalSend-Empfaenger (`backend/syd/localsend.py`)
 
@@ -67,7 +68,7 @@ Verifiziert unter Linux (Codespace):
 - Huelle (Tauri 2): `cargo build` und Start unter Xvfb: Fenster erscheint, Backend wird gestartet (`SYD_READY`, Token) und nach Beenden der Huelle ueber `--parent-pid` wieder beendet.
 - Gefundene und behobene Fehler beim Gesamttest: `/api/shutdown` war vor Einrichtung gesperrt (423); Backend beendete sich nach dem Beenden nicht, solange eine Oberflaeche per WebSocket verbunden war (jetzt Trennung erkannt und `timeout_graceful_shutdown=5`); Abfrage-Schluessel kollidierten zwischen Ansichten (Absturz in Dokumente); die CSP blockierte inline eingebettete Schriften.
 
-**Nicht geprueft (braucht Windows 11):** gebauter NSIS-Installer und PyInstaller-Dienst, Tray, Autostart, Einzelinstanz, Windows-Benachrichtigungen, DPAPI, Firewall-Regel, Empfang mit der echten LocalSend-App, SmartScreen, Neuinstallation ueber laufende Version (siehe PLAN.md Abschnitt 10). S3 und S4 sind offen: das Gold-Set ist synthetisch (alle Felder 100 %), echte Fotos werden schlechter erkannt. Die LocalSend-Quarantaene liegt bis zur Bestaetigung unverschluesselt unter `staging/localsend`.
+**Windows-Status (siehe `TODO.md`):** Installer/Sidecar-Smoke-Test, Installieren/Deinstallieren, Neuinstallation ueber eine laufende Version, Einzelinstanz, Autostart-Run-Eintrag und DPAPI wurden auf Windows 10 Pro (Build 26200) teilweise erfolgreich geprueft. Das ist keine vollstaendige Abnahme auf Windows 11. Offen sind unter anderem Windows-Benachrichtigungen, Firewall-Regel, USB/zweiter PC, echte LocalSend-App und Multicast. S3 und S4 sind offen: Das Gold-Set ist synthetisch (alle Felder 100 %), echte Dokumente wurden noch nicht bewertet. Die LocalSend-Quarantaene liegt bis zur Bestaetigung unverschluesselt unter `staging/localsend`.
 
 ## Arbeitsannahmen fuer die offenen Fragen (PLAN.md Abschnitt 8)
 

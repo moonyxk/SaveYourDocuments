@@ -1,6 +1,6 @@
 # PLAN: Save Your Documents
 
-Stand: 2026-11-01 | Version 7 | Status: M1 bis M7 und die Windows-unabhaengigen Teile von M8 umgesetzt und unter Linux getestet (Backend, Oberflaeche, Rust-Huelle uebersetzt). Offen: Abnahme auf Windows 11 (S1, Installer, Tray/Autostart, DPAPI, Firewall, echte LocalSend-App), S3 mit echten Dokumenten, S4, Code-Signing
+Stand: 2026-12-06 | Version 7 | Status: M0b bis M8 funktional umgesetzt; Linux-Tests und CI vorhanden. Installer, Sidecar-Smoke-Test und DPAPI wurden teilweise auf Windows 10 Pro (Build 26200) geprueft, aber nicht vollstaendig auf Windows 11 abgenommen. Offen: Windows-/LocalSend-Abnahme, echte Dokumente (S3/S4), Performance, Code-Signing und UI-Abnahme.
 
 ## 1. Ziel
 
@@ -410,13 +410,8 @@ Noch offen (Arbeitsannahme bis zur Antwort von Nils: jeweils die Empfehlung, Pro
 
 ## 10. Naechster Schritt
 
-**Umgesetzt (Stand 2026-11-01):** M0b bis M7 sowie in M8 Backup/Wiederherstellung, Erststart-Assistent, Anleitung (docs/ANLEITUNG.md), Installer-Skripte, CI, Versionsanzeige und Update-Pruefung ueber die GitHub-API (nur Hinweis, kein Download; automatische Pruefung standardmaessig aus). Offene Aufgaben: TODO.md. Details: README.md, docs/SPIKES.md, docs/ENTWICKLUNG.md. Getestet unter Linux: 87 Backend-Tests mit echter Verschluesselung und echter OCR, Ende-zu-Ende-Lauf der Oberflaeche im Browser (Einrichtung, Import, Erkennung, Pruefen, Dokumente, Fristen, Auswertung, Export, Einstellungen), `cargo check` und ein Start der Huelle unter Xvfb samt Backend-Start und -Aufraeumen.
+**Stand 2026-12-06:** M0b bis M8 sind funktional umgesetzt. Linux-Tests und CI decken Backend, Oberflaeche und Rust-Huelle ab. Ein Windows-Installer und der PyInstaller-Sidecar wurden gebaut und getestet; DPAPI wurde ebenfalls geprueft. Die dokumentierten Windows-Tests liefen auf Windows 10 Pro (Build 26200), nicht als vollstaendige Abnahme auf Windows 11. Details und offene Einzelpruefungen stehen in `TODO.md`.
 
-**Offen, nur auf Windows 11 moeglich:**
+Das erste GitHub-Release `v0.2.3` wurde am 2026-11-10 veroeffentlicht. `version.txt` steht weiterhin auf `0.2.3`; der aktuelle Entwicklungsstand enthaelt Aenderungen nach diesem Release.
 
-1. `scripts/build-windows.ps1` laufen lassen (PyInstaller-Build, NSIS-Installer) und den Rauchtest `scripts/smoke-backend.py` gegen die gebaute Exe pruefen (S1).
-2. Tray, Autostart (`--minimized`), Einzelinstanz, Windows-Benachrichtigungen, Neuinstallation ueber eine laufende Version.
-3. DPAPI-Schluesseldatei, Firewall-Regel per `netsh` (UAC), Empfang mit der echten LocalSend-App vom Handy (S5).
-4. Gold-Set mit echten, anonymisierten Dokumenten (S3) und OCR-Vergleich Tesseract/Alternativen (S4). Das Gold-Set unter `backend/scripts/goldset.py` ist synthetisch und daher optimistisch.
-5. Code-Signing und SmartScreen, Performance mit 10.000+ Dokumenten.
-6. Abnahme der Oberflaeche durch Nils.
+Die priorisierten naechsten Schritte (Punkte 2 bis 4) stehen in `rein-todo.md`. Weitere offene Entscheidungen und Abnahmepunkte stehen in `TODO.md`; technische Ergebnisse in `docs/SPIKES.md`.

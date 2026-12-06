@@ -885,6 +885,10 @@ Section Uninstall
   ; We do this when not updating (to preserve the registry value on updates)
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+    ; Keep the archive and settings, but allow a later install to set up autostart again.
+    SetShellVarContext current
+    IfFileExists "$APPDATA\${BUNDLEID}\autostart-eingerichtet" 0 +2
+    Delete "$APPDATA\${BUNDLEID}\autostart-eingerichtet"
   ${EndIf}
 
   ; Delete app data if the checkbox is selected
