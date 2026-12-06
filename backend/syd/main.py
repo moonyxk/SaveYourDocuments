@@ -24,7 +24,7 @@ if _VERSION_SYNC.is_file() and (_REPO_ROOT / "version.txt").is_file():
 
 from . import logs  # noqa: E402
 from .api import create_app  # noqa: E402
-from .config import Paths, resolve_safe_dir  # noqa: E402
+from .config import Paths, resolve_safe_dir, resolve_ui_dir  # noqa: E402
 from .state import AppState  # noqa: E402
 from .telemetry import init_sentry  # noqa: E402
 
@@ -87,7 +87,7 @@ async def serve(args: argparse.Namespace) -> None:
     app = create_app(
         state,
         token,
-        ui_dir=resolve_safe_dir(args.ui_dir) if args.ui_dir else default_ui_dir(),
+        ui_dir=resolve_ui_dir(args.ui_dir) if args.ui_dir else default_ui_dir(),
         request_exit=lambda: setattr(holder["server"], "should_exit", True),
     )
     config = uvicorn.Config(

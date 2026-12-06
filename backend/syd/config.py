@@ -24,6 +24,11 @@ def resolve_safe_dir(raw: str | os.PathLike[str]) -> Path:
     return resolved
 
 
+def resolve_ui_dir(raw: str | os.PathLike[str]) -> Path:
+    """Resolve the explicitly selected UI path; parent-relative paths are valid here."""
+    return Path(raw).resolve()
+
+
 def data_dir() -> Path:
     env = os.environ.get("SYD_DATA_DIR")
     if env:

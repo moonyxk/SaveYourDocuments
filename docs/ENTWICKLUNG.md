@@ -17,7 +17,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 - Die Tests nutzen echte Verschlüsselung und echte OCR auf synthetisch erzeugten deutschen Dokumenten (`tests/synth.py`). Ohne Tesseract werden die OCR-Tests übersprungen.
 - Gold-Set der Erkennung: `.venv/bin/python scripts/goldset.py`
-- Start im Browser ohne Hülle: `.venv/bin/python -m syd.main` (gibt `http://127.0.0.1:<port>/#token=…` aus). Hilfreiche Schalter: `--data-dir`, `--port`, `--localsend-port`, `--no-multicast`, `--no-browser`, `--ui-dir`.
+- Start im Browser ohne Hülle: `.venv/bin/python -m syd.main` (gibt `http://127.0.0.1:<port>/#token=…` aus). Hilfreiche Schalter: `--data-dir`, `--port`, `--localsend-port`, `--no-multicast`, `--no-browser`, `--ui-dir`. `--ui-dir` darf relativ aufgelöst werden (z. B. `../frontend/dist`); für die Datenpfade bleibt `..` gesperrt.
 - Umgebungsvariablen: `SYD_DATA_DIR` (Datenordner), `SYD_TOKEN` (Token von der Hülle), `SYD_TESSERACT`/`SYD_TESSDATA` (eigenes Tesseract).
 
 Unter Windows startet `start.cmd` das Programm aus dem Quellcode und wiederholt bei Bedarf
