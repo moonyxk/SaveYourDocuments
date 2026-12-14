@@ -23,6 +23,8 @@ src-tauri/icon-source.png
 
 # Arbeitsverzeichnisse und Kratzer
 .sfs-scratch
+.vscode/sonar-config.json
+backend/goldset-lokal/
 frontend/.scratch-set/
 frontend/lib.mjs
 frontend/t1.mjs
