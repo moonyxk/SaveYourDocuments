@@ -23,7 +23,7 @@ pydantic_core==2.50.5
 Pygments==2.21.0
 pypdfium2==5.15.2
 pytest==9.2.0
-python-multipart==0.0.32
+python-multipart==0.0.34
 ruff==0.17.3
 sentry-sdk==3.0.2
 sqlcipher3-wheels==0.5.7
