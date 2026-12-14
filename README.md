@@ -39,7 +39,7 @@ cd ../backend && .venv/bin/python -m syd.main    # öffnet http://127.0.0.1:<por
 
 ## Stand
 
-Auf der Windows-11-Home-VM (Build 26300) bestanden Ruff/Format, 145 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked` und vier Rust-Tests. Der PyInstaller-Sidecar-Smoke-Test sowie der Tauri-/NSIS-Releasebuild bestanden; der Installer ließ sich isoliert installieren, starten und deinstallieren. Das WebView2-Fenster und der Sidecar starteten, der Token blieb in `sessionStorage`, der Autostart-Run-Eintrag wurde beim Deinstallieren entfernt und ein Zweitstart hinterließ eine App-/Backend-Instanz. Noch offen sind Tray-Menü, echter Autostart nach Windows-Login, Benachrichtigungen und Upgrade/Neuinstallation, außerdem Firewall, echte LocalSend-Geräte, Wechselmedium/Zweit-PC, echte Dokumente, Signierung und das Update auf ein neueres Release. Details: [docs/SPIKES.md](docs/SPIKES.md) und [TODO.md](TODO.md).
+Auf der Windows-11-Home-VM (Build 26300) bestanden Ruff/Format, 149 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked` und vier Rust-Tests. Der PyInstaller-Sidecar-Smoke-Test sowie der Tauri-/NSIS-Releasebuild bestanden; der Installer ließ sich isoliert installieren, starten und deinstallieren. Am 2026-12-09 wurde der aktuelle `0.2.4-beta`-Installer auf dem nativen Windows-System gebaut; mit dem gebündelten Tesseract samt `deu` bestanden alle 150 Backend-Tests einschließlich der OCR-Tests. Die Produktionsabnahme ist noch nicht abgeschlossen; alle aktuell offenen Freigabepunkte stehen in [TODO.md](TODO.md). Details: [docs/SPIKES.md](docs/SPIKES.md).
 
 ## Lizenz
 

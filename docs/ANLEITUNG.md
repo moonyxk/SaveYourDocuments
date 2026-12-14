@@ -33,7 +33,7 @@ Ein Assistent richtet dein Archiv ein.
 3. **Prüfen:** Du siehst das Original neben den erkannten Angaben. Orange umrandete Felder sind unsicher. Korrigiere, was nicht stimmt, und bestätige. Erst bestätigte Dokumente zählen in Auswertungen und lösen Erinnerungen aus.
 4. Ist eine Firma neu, fragt das Programm nach. Sieht eine Firma einer bekannten ähnlich, kannst du sie zusammenführen oder getrennt lassen.
 
-Solange ein Dokument im Archiv ist, bleibt sein Original unverändert gespeichert.
+„Platz sparen“ ist bei neuen Archiven standardmäßig eingeschaltet. Einzelne unterstützte Fotos können beim Import verlustfrei als WebP gespeichert werden, wenn das Ergebnis kleiner ist. Bildpixel und Abmessungen bleiben gleich, aber Dateiformat und Name können wechseln. Wenn du die Einstellung ausschaltest, bleiben Upload-Dateien bytegenau erhalten; PDFs, mehrseitige oder nicht unterstützte Bilder sowie Dateien ohne Speichergewinn bleiben ebenfalls unverändert. Die OCR-Vorverarbeitung verändert das archivierte Bild nicht.
 
 ## Alltag
 

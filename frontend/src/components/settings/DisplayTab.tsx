@@ -232,13 +232,14 @@ function SpaceCard({ settings }: { settings: Json }) {
       <Switch
         checked={settings.space_saving}
         onChange={(v) => void save({ space_saving: v })}
-        title="Fotos beim Import verkleinern"
-        text="Aus (Standard): Jedes Original bleibt unverändert erhalten. Das ist am sichersten, braucht aber am meisten Platz."
+        title="Fotos beim Import verlustfrei komprimieren"
+        text="An (Standard): Neue Fotos werden nur verlustfrei als WebP gespeichert, wenn das Platz spart. Aus: Dateien bleiben unverändert."
         testId="sw-space"
       />
       <p className="hint" style={{ marginLeft: "4.9rem" }}>
-        An: Neue einzelne Fotos werden verkleinert und als WebP gespeichert, wenn das Platz spart. Das unveränderte
-        Original ist dann nicht mehr vorhanden. PDF, mehrseitige Bilder und bereits gespeicherte Dokumente bleiben unverändert.
+        Abmessungen und Bildpixel bleiben erhalten; Dateiformat und Name können zu WebP wechseln. Wenn die verlustfreie
+        Variante nicht kleiner ist oder das Bildformat nicht unterstützt wird, bleibt die Datei unverändert. PDFs,
+        mehrseitige Bilder und bereits gespeicherte Dokumente bleiben unverändert.
       </p>
       <FormError>{error}</FormError>
     </Section>

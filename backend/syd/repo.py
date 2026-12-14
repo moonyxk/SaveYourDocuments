@@ -81,7 +81,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "localsend_auto_accept": False,
     "localsend_pin": None,
     "max_file_mb": 100,
-    "space_saving": False,
+    "space_saving": True,
     "ollama_enabled": False,
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:7b",

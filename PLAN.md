@@ -2,6 +2,8 @@
 
 Stand: 2026-12-06 | Version 7 | Status: M0b bis M8 funktional umgesetzt; Linux-Tests und CI vorhanden. Auf der Windows-11-Home-VM (Build 26300) bestanden Ruff/Format, inzwischen 149 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked`, vier Rust-Tests, Sidecar-Smoke-Test sowie Tauri-/NSIS-Releasebuild und isolierte Installation. Die installierte Tauri-App zeigte die Einrichtungsansicht, startete den Sidecar, speicherte das Token nur in `sessionStorage`, richtete den Autostart-Run-Eintrag ein und ließ nach Zweitstart nur eine App-/Backend-Instanz aktiv; die Deinstallation entfernte den Run-Eintrag. Die nachträglichen PIN-/UI-Korrekturen wurden mit Backend- und Frontend-Prüfungen verifiziert. Der Browser-Smoke-Test hatte keine Konsolenfehler; der ZIP-Export wurde im eigenständigen Chromium-Browser gespeichert und inhaltlich geprüft. Die ausführlicheren UI-/LocalSend-Abläufe stammen aus der älteren Teilabnahme auf Build 26200. Offen: Tray, Autostart nach Windows-Login, Benachrichtigungen, Upgrade/Neuinstallation, echte LocalSend-Geräte/Netzwerk, Wechselmedium/Zweit-PC, echte Dokumente, Code-Signing und Updateablauf.
 
+Nachtrag 2026-12-09: Der `0.2.4-beta`-Windows-Installer wurde auf dem nativen Windows-System gebaut. Mit dem gebündelten Tesseract samt `deu` bestanden alle 150 Backend-Tests einschließlich der drei OCR-Tests. Produktentscheidungen stehen in Abschnitt 4.10 und 8; den vollständigen Abgleich der noch offenen M8-/Spike-Abnahmen führt `TODO.md`.
+
 ## 1. Ziel
 
 Ein lokales Programm, das dauerhaft im Hintergrund laeuft, Fotos/Scans wichtiger Dokumente (Versicherung, Kauf, Behoerden usw.) entgegennimmt, **selbst erkennt**, was es ist (Art, Bereich, Firma, Datum, Betrag, Fristen), den Nutzer das Ergebnis **validieren** laesst und alles durchsuchbar, filterbar, nachvollziehbar und mit Erinnerungen speichert.
@@ -240,12 +242,7 @@ Dokumentmenge pro Jahr: unbekannt (Nils). Planung daher auf Obergrenze: 10.000 D
 
 Rechenbeispiel (Annahmen, nicht gemessen): Handyfotos haben oft mehrere MB je Seite, scharfe Dokumentfotos sind mit deutlich weniger gut lesbar. Bei 1.000 Dokumenten mit je 2 Seiten und je 3 MB waeren das ca. 6 GB, bei 10.000 ca. 60 GB. Papierkorb und Sicherungskopien koennen den Speicherbedarf erhoehen; endgültiges Löschen ist eine bewusste Aktion. Messung mit echten Scans in S2.
 
-Offene Funktionsentscheidung (Nils):
-- **A) Original unveraendert behalten** (Beweiswert, spaetere bessere OCR). Durchsuchbarkeit ueber den OCR-Text in der Datenbank, keine zweite PDF-Version noetig. Groesster Speicherbedarf.
-- **B) Original behalten, optional "Platz sparen"** als Einstellung (verkleinert/ neu komprimiert, Standard aus).
-- **C) Beim Import verkleinern, Original verwerfen.** Kleinste Datei, aber das unveraenderte Original ist weg.
-
-Meine Empfehlung: B mit Standard "Original unveraendert", weil dies die Originaldatei bewahrt; ein Dokument kann spaeter bewusst in den Papierkorb verschoben werden.
+Entscheidung vom 2026-12-09: Option B. „Platz sparen“ ist bei neuen Archiven standardmäßig an; ein unterstütztes einzelnes Foto wird nur dann verlustfrei als WebP gespeichert, wenn das Ergebnis kleiner ist. Bildpixel und Abmessungen bleiben gleich, aber Dateiformat und Name können wechseln. Bei deaktivierter Einstellung, nicht unterstützten oder mehrseitigen Bildern und ohne Speichergewinn bleibt die Datei unverändert. Bereits gespeicherte Nutzereinstellungen werden nicht überschrieben; bestehende Dokumente werden nicht nachträglich konvertiert.
 
 ## 5. Spikes (Meilenstein M0, zuerst, jeweils mit Abbruchkriterium)
 
@@ -381,17 +378,24 @@ Meine Empfehlung: B mit Standard "Original unveraendert", weil dies die Original
 | Speicherbedarf unterschaetzt (Handyfotos unveraendert, Einzeldateiarchiv und Sicherungskopien) | Datei waechst auf zweistellige GB, Backups dauern lange | Entscheidung Originalformat (4.10), Papierkorb und endgültiges Löschen, Speicherplatzanzeige, Warnung |
 | Scope Creep | Projekt wird nie fertig | Nicht-Ziele einhalten, Meilensteine mit Abnahmekriterien |
 
-## 8. Offene Fragen an Nils
+## 8. Entscheidungen und offene Fragen
 
 Beantwortet: Eingangswege, Zusatzfunktionen, Ordner-Export, Handy-Weg (LocalSend), Mehrseiter, Verknuepfung, Hintergrundbetrieb, Export-Vorlage, Loeschen, Zielgruppe, Speicher (eine Datei), Cloud (nein), Plattform (Windows 11), Erinnerungen, Wiederholung, Waehrung (Euro), Log (nur IDs, bestaetigt), Sprache (nur Deutsch), Mehrbenutzer (nein), Kennungen (Claude entscheidet), Schluessel (Standard ohne Passwort, Passwort optional), USB (optional, einfach bei einer Datei), UI-Grundlage (DESIGN.md), Dokumentmenge (unbekannt).
 
-Noch offen (Arbeitsannahme bis zur Antwort von Nils: jeweils die Empfehlung, Prototyp und Backend richten sich danach):
+Am 2026-12-09 entschieden:
 
-1. **Originalformat (4.10):** unveraendert, mit optionalem "Platz sparen" (Empfehlung), oder verkleinern?
-2. **Kontrastkorrekturen an DESIGN.md (4.8.1):** Werte anpassen, damit die eigene Regel von 4.5:1 eingehalten wird, oder DESIGN.md unveraendert?
-3. **Schriftgroesse:** 14 px laut DESIGN.md, oder 16 px Grundschrift mit einstellbarer Groesse?
-4. **Hell-Variante:** Nicht geplant. Soll sie spaeter dazukommen?
-5. **Aktion fuer Nils:** Fuer das Gold-Set (S3) 30 echte Dokumente sammeln und anonymisieren, inklusive schlechter Handyfotos und mehrseitiger Briefe.
+- **Originalformat (4.10):** „Platz sparen“ standardmäßig für neue Archive aktiv, verlustfreie WebP-Konvertierung nur bei kleinerem Ergebnis; gespeicherte Einstellungen bleiben erhalten. Dadurch bleibt die Bildinformation erhalten, nicht zwingend die ursprünglichen Dateibytes.
+- **Kontrastkorrektur:** automatisch nur in der OCR-Vorverarbeitung; das archivierte Bild bleibt unverändert.
+- **Schriftgröße:** die bisherige Standardschriftgröße bleibt bestehen.
+- **OCR-Zielwerte:** erst nach einer Baseline mit einem repräsentativen Gold-Set festlegen.
+- **Telemetrie und Datenschutz:** bestehende Telemetrieeinstellung beibehalten; die Datenschutzrichtlinie muss der Produktverantwortliche vor Release prüfen und freigeben.
+- **Schriften:** OFL-1.1- und Copyright-Hinweise für Inter und JetBrains Mono in der Frontend-Ausgabe mitliefern.
+
+Noch offen:
+
+- **Hell-Variante:** aktuell nicht für die stabile Freigabe eingeplant; ob sie später ergänzt wird, ist eine nicht release-blockierende Produktfrage.
+- **Echte OCR-Dokumente:** mindestens 30 anonymisierte Dokumente mit Soll-Werten, einschließlich schlechter Handyfotos und mehrseitiger Briefe, für die Qualitätsabnahme bereitstellen.
+- **LocalSend-Staging:** entscheiden, ob die bis zur Importbestätigung unverschlüsselte Quarantäne akzeptabel ist; siehe [moonyxk/SaveYourDocuments#26](https://github.com/moonyxk/SaveYourDocuments/issues/26).
 
 ## 9. Quellen (Recherche 2026-10-28, teils Sekundaerquellen)
 

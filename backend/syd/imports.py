@@ -9,17 +9,16 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 
 from .localsend import ALLOWED_MIME, Batch, sanitize_filename, sniff_mime
 from .repo import ArchiveError, NotFoundError, Repo
 from .util import now_iso
 
 DISCARD_REASON = "Beim Import aussortiert"
-PHOTO_MAX_SIDE = 2500
 
 
-def _smaller_photo(data: bytes, mime: str, name: str) -> tuple[bytes, str, str]:
+def _lossless_photo(data: bytes, mime: str, name: str) -> tuple[bytes, str, str]:
     if not mime.startswith("image/"):
         return data, mime, name
     from .extract.ocr import _register_heif
@@ -27,17 +26,17 @@ def _smaller_photo(data: bytes, mime: str, name: str) -> tuple[bytes, str, str]:
     _register_heif()
     try:
         with Image.open(io.BytesIO(data)) as original:
-            if getattr(original, "n_frames", 1) != 1:
+            if getattr(original, "n_frames", 1) != 1 or original.mode not in ("RGB", "RGBA", "L"):
                 return data, mime, name
-            image = ImageOps.exif_transpose(original)
-            image.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE), Image.Resampling.LANCZOS)
-            if image.mode not in ("RGB", "RGBA"):
-                image = image.convert("RGBA" if "transparency" in image.info else "RGB")
             output = io.BytesIO()
-            image.save(output, "WEBP", quality=88, method=4)
+            options = {"lossless": True, "method": 4}
+            for key in ("exif", "icc_profile", "xmp"):
+                if key in original.info:
+                    options[key] = original.info[key]
+            original.save(output, "WEBP", **options)
     except (OSError, ValueError, UnidentifiedImageError) as exc:
         raise ArchiveError(
-            f"Das Foto „{name}“ konnte nicht verkleinert werden. "
+            f"Das Foto „{name}“ konnte nicht verlustfrei komprimiert werden. "
             "Schalte „Platz sparen“ aus oder prüfe die Datei.",
             "foto_unlesbar",
         ) from exc
@@ -209,7 +208,7 @@ class ImportService:
                 rows = [open_files[f] for f in fids]
                 originals = [Path(r["path"]).read_bytes() for r in rows]
                 parts = [
-                    _smaller_photo(data, r["mime"], r["name"])
+                    _lossless_photo(data, r["mime"], r["name"])
                     if space_saving and not reason
                     else (data, r["mime"], r["name"])
                     for data, r in zip(originals, rows, strict=True)

@@ -104,9 +104,17 @@ Nicht blockierende Build-Hinweise: PyInstaller meldete den fehlenden optionalen 
 
 **Optionale Installationen, nicht erforderlich für den Windows-Releasebuild:** `wsl.exe` ist vorhanden, aber WSL selbst bzw. eine Linux-Distribution ist nicht installiert; Linux-Tests laufen bereits im Codespace. Ollama samt lokalem Modell und die LocalSend-Desktop-App sind ebenfalls nicht installiert. Ollama lässt sich für den optionalen lokalen Enrichment-Pfad ergänzen, benötigt aber zusätzlichen Modell-Download und Arbeitsspeicher; echte Handy-/Heimnetztests brauchen weiterhin ein separates Gerät. Als Laufwerk ist nur die virtuelle 80-GiB-VirtualBox-Platte sichtbar, kein physisches USB-Medium.
 
-## Arbeitsannahmen fuer die offenen Fragen (PLAN.md Abschnitt 8)
+## Entscheidungen aus PLAN.md Abschnitt 8 (2026-12-09)
 
-Ohne Rueckmeldung von Nils wurde jeweils die Empfehlung aus dem Plan angenommen: Original unveraendert (Option B), Kontrastkorrekturen uebernommen, 16 px Grundschrift mit Einstellung, keine Hell-Variante. Aenderbar ohne grossen Aufwand.
+„Platz sparen“ ist bei neuen Archiven standardmäßig aktiv und konvertiert unterstützte Einzelbilder nur verlustfrei zu WebP, wenn die Datei dadurch kleiner wird. Pixel und Abmessungen bleiben gleich, nicht aber zwingend Dateibytes, Format oder Name. OCR-Kontrastkorrekturen wirken nur auf die Erkennung; das archivierte Bild bleibt unverändert. Die Standardschriftgröße und Telemetrieeinstellung bleiben bestehen. OCR-Zielwerte werden erst nach einem repräsentativen Gold-Set festgelegt. Die Datenschutzrichtlinie braucht vor Release die Freigabe des Produktverantwortlichen. Die OFL-Hinweise für Inter und JetBrains Mono sind enthalten. Die unverschlüsselte LocalSend-Quarantäne bleibt eine offene Entscheidung in [moonyxk/SaveYourDocuments#26](https://github.com/moonyxk/SaveYourDocuments/issues/26).
+
+## Nachtrag vom 2026-12-09
+
+Auf diesem nativen Windows-System wurden die gebündelten Tesseract-Sprachdaten `deu`, `eng` und `osd` verwendet. Alle 150 Backend-Tests bestanden, einschließlich der drei zuvor übersprungenen OCR-Tests. Der bytegenaue Datei-Export-Test schaltet „Platz sparen“ ausdrücklich aus, damit er das Verhalten bei einem gespeicherten Opt-out prüft.
+
+Die synthetische Windows-Baseline erreichte 95 % (sauber), 94 % (Rauschen) und 93 % (Handyfoto); die OCR-Zeit lag bei 1,3, 1,7 beziehungsweise 2,2 Sekunden je Seite. Das ist keine Bewertung echter Dokumente oder eines anderen OCR-Engines. Ein statisches Sicherheitsreview bestätigte Loopback-Bindung des Sidecars, API-Token-/Host-/Origin-Prüfungen und minimale Tauri-Rechte; eine ausnutzbare Schwachstelle wurde nicht bestätigt. LocalSend selbst bindet an `0.0.0.0` und ist für die Netzgrenze auf die Windows-Firewallregel `localsubnet` angewiesen; Profil- und Heimnetzverhalten bleiben ungetestet.
+
+Der Abgleich von PLAN.md M8 mit TODO.md und den Spike-Ergebnissen ist abgeschlossen. Die synthetische 10.000-Dokumente-Messung, Fehlerpfade, Software-Backup/Wiederherstellung und die Anleitung für Anwender sind dokumentiert. Physisches Wechselmedium, Zweit-PC, echtes Handy/Heimnetz, echte Dokumente, Signierung, Upgrade und interaktive Nutzerabnahme bleiben externe Freigabepunkte in `TODO.md`.
 
 ## Entwickeln
 

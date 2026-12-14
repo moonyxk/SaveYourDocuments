@@ -94,8 +94,12 @@ def test_defaults_seeded_once(repo):
     n = len(repo.list_categories())
     assert n >= 10
     assert repo.find_category("Freizeit") is not None
+    assert repo.get_setting("space_saving") is True
     Repo(repo.v)
     assert len(repo.list_categories()) == n
+    repo.update_settings({"space_saving": False})
+    Repo(repo.v)
+    assert repo.get_setting("space_saving") is False
     assert Deadlines(repo).default_leads("zahlungsziel") == [7, 1]
     assert Deadlines(repo).default_leads("kuendigungsfrist") == [30, 7]
 
@@ -852,6 +856,7 @@ def test_job_counts_ignore_failures_superseded_by_retry(repo):
 
 
 def test_import_stage_group_commit(repo, tmp_path):
+    repo.update_settings({"space_saving": False})
     seen = []
     staging_dir = tmp_path / "eingang"
     imp = ImportService(repo, staging_dir, on_new_document=seen.append)
@@ -908,7 +913,7 @@ def test_space_saving_compresses_photos_and_preserves_duplicate_identity(repo, t
     Image.new("RGB", (3200, 2400), "white").save(buf, "PNG")
     photo = buf.getvalue()
     imp = ImportService(repo, tmp_path / "eingang")
-    repo.update_settings({"space_saving": True})
+    assert repo.get_setting("space_saving") is True
     staged = imp.stage_uploads([("photo.png", photo)])
     batch = imp.pending()[0]
     doc_id = imp.commit(staged["batch_id"], [[batch["files"][0]["id"]]])["created"][0]
@@ -916,8 +921,10 @@ def test_space_saving_compresses_photos_and_preserves_duplicate_identity(repo, t
     data = repo.v.read_page(doc_id, 1)
     assert part["mime"] == "image/webp" and part["name"] == "photo.webp"
     assert len(data) < len(photo)
-    with Image.open(io.BytesIO(data)) as saved:
-        assert saved.size == (2500, 1875)
+    with Image.open(io.BytesIO(photo)) as original, Image.open(io.BytesIO(data)) as saved:
+        assert saved.size == original.size == (3200, 2400)
+        assert saved.mode == original.mode
+        assert saved.tobytes() == original.tobytes()
 
     repo.update_settings({"space_saving": False})
     staged = imp.stage_uploads([("same.png", photo)])
@@ -925,12 +932,30 @@ def test_space_saving_compresses_photos_and_preserves_duplicate_identity(repo, t
     assert imp.commit(staged["batch_id"], [[batch["files"][0]["id"]]])["duplicates"] == [doc_id]
 
 
+def test_space_saving_leaves_unsupported_image_unchanged(repo, tmp_path):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("CMYK", (32, 32), (0, 128, 255, 0)).save(buf, "JPEG")
+    original = buf.getvalue()
+    imp = ImportService(repo, tmp_path / "eingang")
+    repo.update_settings({"space_saving": True})
+    staged = imp.stage_uploads([("photo.jpg", original)])
+    batch = imp.pending()[0]
+    doc_id = imp.commit(staged["batch_id"], [[batch["files"][0]["id"]]])["created"][0]
+    part = repo.get_document(doc_id)["parts"][0]
+    assert part["mime"] == "image/jpeg" and part["name"] == "photo.jpg"
+    assert repo.v.read_page(doc_id, 1) == original
+
+
 def test_space_saving_failure_keeps_entire_import_pending(repo, tmp_path):
     imp = ImportService(repo, tmp_path / "eingang")
     repo.update_settings({"space_saving": True})
     staged = imp.stage_uploads([("ok.png", png(71)), ("broken.png", b"\x89PNG\r\n\x1a\nbroken")])
     batch = imp.pending()[0]
-    with pytest.raises(ArchiveError, match="nicht verkleinert"):
+    with pytest.raises(ArchiveError, match="nicht verlustfrei komprimiert"):
         imp.commit(staged["batch_id"], [[f["id"]] for f in batch["files"]])
     assert repo.v.scalar("SELECT count(*) FROM document") == 0
     assert len(imp.pending()[0]["files"]) == 2

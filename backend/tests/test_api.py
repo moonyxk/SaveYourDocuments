@@ -309,6 +309,8 @@ def test_end_to_end_upload_review_export(tmp_path):
     c, state = make(tmp_path)
     with c:
         setup_key(c)
+        # This flow verifies byte-for-byte export with the user's explicit opt-out.
+        assert c.put("/api/settings", json={"space_saving": False}, headers=H).status_code == 200
         png = to_bytes(render(DOCS[0]))
         r = c.post(
             "/api/import/upload",
