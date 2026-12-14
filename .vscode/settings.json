@@ -2,5 +2,6 @@
     "sonarlint.connectedMode.project": {
         "connectionId": "vynofc",
         "projectKey": "vynofc_SaveYourData"
-    }
+    },
+    "js/ts.tsdk.path": "node_modules\\typescript"
 }
