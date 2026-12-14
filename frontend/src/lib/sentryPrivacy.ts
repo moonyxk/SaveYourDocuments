@@ -65,6 +65,13 @@ export function scrubEvent<T>(event: T): T | null {
   return event;
 }
 
+export function shouldAllowTelemetry(
+  status?: { state?: string; telemetry_enabled?: boolean } | null,
+): boolean {
+  if (!status || status.state === "setup") return false;
+  return Boolean(status.telemetry_enabled);
+}
+
 export function scrubLog<T>(log: T): T | null {
   const record = asRecord(log);
   if (!record || record.message !== "frontend.started") return null;

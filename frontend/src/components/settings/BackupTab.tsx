@@ -27,7 +27,9 @@ function StorageCard({ sys }: { sys: Json }) {
         </div>
       ))}
       <p className="hint" style={{ marginBottom: 0 }}>
-        Das Archiv wächst nur, weil nichts gelöscht wird. Unter „Anzeige“ kannst du „Platz sparen“ einschalten.
+        Endgültig aus dem Papierkorb gelöschte Dokumente geben ihren Platz innerhalb der Archivdatei für neue Dokumente
+        wieder frei; die Dateigröße auf der Festplatte schrumpft dadurch nicht sofort. Neue Fotos werden standardmäßig
+        verlustfrei komprimiert („Anzeige“ → „Platz sparen“).
       </p>
     </Section>
   );

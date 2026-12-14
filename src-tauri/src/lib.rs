@@ -1,21 +1,93 @@
-use std::fmt::Display;
-use std::path::Path;
-use std::sync::Arc;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_notification::NotificationExt;
-use tracing_subscriber::prelude::*;
 
 mod backend;
 use backend::Backend;
 
 const MAIN: &str = "main";
+const APP_DIR_NAME: &str = "SaveYourDocuments";
 const TAURI_SENTRY_DSN: &str =
     "https://5006122276614ce28f7e1c572f5ddf8c@o4512549862637568.ingest.de.sentry.io/4512551500578896";
+
+static TELEMETRY_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct AppPrefs {
+    setup_done: bool,
+    telemetry_enabled: bool,
+    autostart_enabled: Option<bool>,
+}
+
+impl Default for AppPrefs {
+    fn default() -> Self {
+        Self {
+            setup_done: false,
+            telemetry_enabled: true,
+            autostart_enabled: None,
+        }
+    }
+}
+
+impl AppPrefs {
+    fn telemetry_allowed(self) -> bool {
+        self.setup_done && self.telemetry_enabled
+    }
+}
+
+fn syd_data_dir() -> Option<PathBuf> {
+    if let Ok(env) = std::env::var("SYD_DATA_DIR") {
+        let trimmed = env.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed));
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            return Some(PathBuf::from(appdata).join(APP_DIR_NAME));
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            return Some(PathBuf::from(profile).join("AppData").join("Roaming").join(APP_DIR_NAME));
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            if !xdg.trim().is_empty() {
+                return Some(PathBuf::from(xdg).join(APP_DIR_NAME));
+            }
+        }
+        std::env::var("HOME")
+            .ok()
+            .map(|h| PathBuf::from(h).join(".local").join("share").join(APP_DIR_NAME))
+    }
+}
+
+fn read_app_prefs(dir: &Path) -> AppPrefs {
+    let Ok(raw) = std::fs::read_to_string(dir.join("config.json")) else {
+        return AppPrefs::default();
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return AppPrefs::default();
+    };
+    AppPrefs {
+        setup_done: val.get("setup_done").and_then(|v| v.as_bool()).unwrap_or(false),
+        telemetry_enabled: val
+            .get("telemetry_enabled")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true),
+        autostart_enabled: val.get("autostart_enabled").and_then(|v| v.as_bool()),
+    }
+}
 
 fn scrub_stacktrace(stacktrace: &mut sentry::protocol::Stacktrace) {
     stacktrace.registers.clear();
@@ -93,25 +165,82 @@ fn sentry_options(dsn: &str) -> sentry::ClientOptions {
     options.session_mode = sentry::SessionMode::Application;
     options.send_default_pii = false;
     options.max_breadcrumbs = 0;
-    options.enable_logs = true;
-    options.before_send = Some(Arc::new(scrub_sentry_event));
-    options.before_send_log = Some(Arc::new(scrub_sentry_log));
+    options.before_send = Some(Arc::new(|event| {
+        if !TELEMETRY_ACTIVE.load(Ordering::Relaxed) {
+            return None;
+        }
+        scrub_sentry_event(event)
+    }));
+    options.before_send_log = Some(Arc::new(|log| {
+        if !TELEMETRY_ACTIVE.load(Ordering::Relaxed) {
+            return None;
+        }
+        scrub_sentry_log(log)
+    }));
     options
 }
 
-fn enable_autostart_once<E: Display>(
-    dir: &Path,
-    enable: impl FnOnce() -> Result<(), E>,
-) -> Result<(), String> {
-    let marker = dir.join("autostart-eingerichtet");
-    if marker.exists() {
-        return Ok(());
+struct SentryRuntime {
+    dsn: String,
+    guard: Option<sentry::ClientInitGuard>,
+    logged_start: bool,
+}
+
+struct SentryController(Mutex<SentryRuntime>);
+
+impl SentryController {
+    fn new(dsn: String, initial_allowed: bool) -> Arc<Self> {
+        let ctrl = Arc::new(Self(Mutex::new(SentryRuntime {
+            dsn,
+            guard: None,
+            logged_start: false,
+        })));
+        ctrl.sync(initial_allowed);
+        ctrl
     }
 
-    std::fs::create_dir_all(dir).map_err(|e| format!("App-Datenordner nicht verfügbar: {e}"))?;
-    enable().map_err(|e| format!("Autostart konnte nicht aktiviert werden: {e}"))?;
-    std::fs::write(marker, b"1").map_err(|e| format!("Autostart-Status nicht speicherbar: {e}"))?;
-    Ok(())
+    fn sync(&self, allowed: bool) {
+        let Ok(mut state) = self.0.lock() else { return };
+        if !allowed || state.dsn.is_empty() {
+            TELEMETRY_ACTIVE.store(false, Ordering::Relaxed);
+            if let Some(guard) = state.guard.take() {
+                guard.close(Some(Duration::from_secs(2)));
+            }
+            return;
+        }
+        TELEMETRY_ACTIVE.store(true, Ordering::Relaxed);
+        if state.guard.is_none() {
+            state.guard = Some(sentry::init(sentry_options(&state.dsn)));
+        }
+        if !state.logged_start {
+            state.logged_start = true;
+            sentry::logger_info!("desktop.started");
+        }
+    }
+}
+
+fn sync_os_autostart(app: &AppHandle, tray_auto: &CheckMenuItem<tauri::Wry>, desired: bool) {
+    let launch = app.autolaunch();
+    let current = match launch.is_enabled() {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("Autostart-Status konnte nicht gelesen werden: {e}");
+            return;
+        }
+    };
+    if current != desired {
+        let res = if desired { launch.enable() } else { launch.disable() };
+        if let Err(e) = res {
+            report_autostart_error(
+                app,
+                "Autostart nicht geändert",
+                &format!("Die Autostart-Einstellung konnte nicht übernommen werden: {e}"),
+            );
+            let _ = tray_auto.set_checked(current);
+            return;
+        }
+    }
+    let _ = tray_auto.set_checked(desired);
 }
 
 fn report_autostart_error(app: &AppHandle, title: &str, message: &str) {
@@ -178,25 +307,54 @@ fn spawn_reminder_loop(app: AppHandle, backend: Arc<Backend>) {
     });
 }
 
-fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Save Your Documents öffnen", true, None::<&str>)?;
-    let autostart_on = match app.autolaunch().is_enabled() {
-        Ok(enabled) => enabled,
-        Err(e) => {
-            report_autostart_error(
-                app,
-                "Autostart-Status nicht verfügbar",
-                &format!("Die Autostart-Einstellung konnte nicht gelesen werden: {e}"),
-            );
-            false
+fn spawn_prefs_sync_loop(
+    app: AppHandle,
+    tray_auto: CheckMenuItem<tauri::Wry>,
+    sentry_ctrl: Arc<SentryController>,
+    data_dir: Option<PathBuf>,
+) {
+    let Some(dir) = data_dir else { return };
+    std::thread::spawn(move || {
+        let cfg_path = dir.join("config.json");
+        let mut last_mtime: Option<SystemTime> = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let mtime = std::fs::metadata(&cfg_path).ok().and_then(|m| m.modified().ok());
+            if mtime == last_mtime {
+                continue;
+            }
+            last_mtime = mtime;
+            let prefs = read_app_prefs(&dir);
+            sentry_ctrl.sync(prefs.telemetry_allowed());
+            if prefs.setup_done {
+                if let Some(desired) = prefs.autostart_enabled {
+                    sync_os_autostart(&app, &tray_auto, desired);
+                }
+            }
         }
-    };
-    let auto = CheckMenuItem::with_id(app, "autostart", "Mit Windows starten", true, autostart_on, None::<&str>)?;
+    });
+}
+
+fn setup_tray(
+    app: &AppHandle,
+    backend: Arc<Backend>,
+    initial_autostart: bool,
+) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
+    let open = MenuItem::with_id(app, "open", "Save Your Documents öffnen", true, None::<&str>)?;
+    let auto = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "Mit Windows starten",
+        true,
+        initial_autostart,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &auto, &PredefinedMenuItem::separator(app)?, &quit])?;
 
     let click_backend = backend.clone();
     let menu_backend = backend.clone();
+    let tray_auto = auto.clone();
     let mut builder = TrayIconBuilder::with_id("tray")
         .tooltip("Save Your Documents: empfängt Dokumente und erinnert an Fristen")
         .menu(&menu)
@@ -211,26 +369,25 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
             "autostart" => {
                 let launch = app.autolaunch();
                 match launch.is_enabled() {
-                    Ok(true) => {
-                        if let Err(e) = launch.disable() {
-                            report_autostart_error(
-                                app,
-                                "Autostart nicht geändert",
-                                &format!(
-                                    "Die Autostart-Einstellung konnte nicht geändert werden: {e}"
-                                ),
-                            );
-                        }
-                    }
-                    Ok(false) => {
-                        if let Err(e) = launch.enable() {
-                            report_autostart_error(
-                                app,
-                                "Autostart nicht geändert",
-                                &format!(
-                                    "Die Autostart-Einstellung konnte nicht geändert werden: {e}"
-                                ),
-                            );
+                    Ok(currently_on) => {
+                        let target = !currently_on;
+                        let res = if target { launch.enable() } else { launch.disable() };
+                        match res {
+                            Ok(()) => {
+                                let _ = tray_auto.set_checked(target);
+                                let body = format!("{{\"enabled\":{target}}}");
+                                let _ = menu_backend.request_json("PUT", "/api/autostart", &body);
+                            }
+                            Err(e) => {
+                                let _ = tray_auto.set_checked(currently_on);
+                                report_autostart_error(
+                                    app,
+                                    "Autostart nicht geändert",
+                                    &format!(
+                                        "Die Autostart-Einstellung konnte nicht geändert werden: {e}"
+                                    ),
+                                );
+                            }
                         }
                     }
                     Err(e) => report_autostart_error(
@@ -250,7 +407,7 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
-    Ok(())
+    Ok(auto)
 }
 
 pub fn run() {
@@ -261,27 +418,14 @@ pub fn run() {
             TAURI_SENTRY_DSN.to_owned()
         }
     });
-    let sentry_guard = if sentry_dsn.is_empty() {
-        None
-    } else {
-        Some(sentry::init(sentry_options(&sentry_dsn)))
-    };
-    if sentry_guard.is_some() {
-        let sentry_layer = sentry::integrations::tracing::layer()
-            .event_filter(|metadata| {
-                if metadata.target() == "syd" && *metadata.level() == tracing::Level::INFO {
-                    sentry::integrations::tracing::EventFilter::Log
-                } else {
-                    sentry::integrations::tracing::EventFilter::Ignore
-                }
-            })
-            .span_filter(|_| false);
-        if let Err(error) = tracing_subscriber::registry().with(sentry_layer).try_init() {
-            eprintln!("Sentry-Logging konnte nicht initialisiert werden: {error}");
-        } else {
-            tracing::info!(target: "syd", "desktop.started");
-        }
-    }
+    let data_dir = syd_data_dir();
+    let initial_prefs = data_dir
+        .as_deref()
+        .map(read_app_prefs)
+        .unwrap_or_default();
+    let sentry_ctrl = SentryController::new(sentry_dsn, initial_prefs.telemetry_allowed());
+    let exit_sentry = sentry_ctrl.clone();
+    let exit_data_dir = data_dir.clone();
 
     let started_minimized = std::env::args().any(|a| a == "--minimized");
 
@@ -314,26 +458,32 @@ pub fn run() {
                 }
             };
             app.manage(backend.clone());
-            setup_tray(app.handle(), backend.clone())?;
-            spawn_reminder_loop(app.handle().clone(), backend.clone());
 
-            // Beim allerersten Start Autostart einschalten (Dauerbetrieb ist Teil des Konzepts)
-            match app.path().app_data_dir() {
-                Ok(dir) => {
-                    if let Err(e) = enable_autostart_once(&dir, || app.autolaunch().enable()) {
-                        report_autostart_error(
-                            app.handle(),
-                            "Autostart nicht eingerichtet",
-                            &format!("{e}. Beim nächsten Programmstart wird es erneut versucht."),
-                        );
+            let prefs = data_dir
+                .as_deref()
+                .map(read_app_prefs)
+                .unwrap_or_default();
+            let os_autostart = app.autolaunch().is_enabled().unwrap_or(false);
+            let initial_tray_checked = if prefs.setup_done {
+                prefs.autostart_enabled.unwrap_or(os_autostart)
+            } else {
+                false
+            };
+
+            let tray_auto = setup_tray(app.handle(), backend.clone(), initial_tray_checked)?;
+            if prefs.setup_done {
+                match prefs.autostart_enabled {
+                    Some(desired) => sync_os_autostart(app.handle(), &tray_auto, desired),
+                    None => {
+                        // Upgrade aus Vorversion: vorhandenen Autostart-Zustand erhalten und speichern.
+                        let body = format!("{{\"enabled\":{os_autostart}}}");
+                        let _ = backend.request_json("PUT", "/api/autostart", &body);
                     }
                 }
-                Err(e) => report_autostart_error(
-                    app.handle(),
-                    "Autostart nicht eingerichtet",
-                    &format!("Der App-Datenordner konnte nicht ermittelt werden: {e}"),
-                ),
             }
+            spawn_prefs_sync_loop(app.handle().clone(), tray_auto, sentry_ctrl.clone(), data_dir);
+            spawn_reminder_loop(app.handle().clone(), backend.clone());
+
             if !started_minimized {
                 show_main(app.handle(), &backend);
             }
@@ -342,10 +492,23 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Save Your Documents konnte nicht gestartet werden");
 
-    app.run(|handle, event| match event {
+    app.run(move |handle, event| match event {
         // Läuft nur noch im Tray weiter, wenn alle Fenster zu sind
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
         RunEvent::Exit => {
+            if let Some(dir) = exit_data_dir.as_deref() {
+                let prefs = read_app_prefs(dir);
+                exit_sentry.sync(prefs.telemetry_allowed());
+                if prefs.setup_done {
+                    if let Some(desired) = prefs.autostart_enabled {
+                        let launch = handle.autolaunch();
+                        if launch.is_enabled().ok() != Some(desired) {
+                            let _ = if desired { launch.enable() } else { launch.disable() };
+                        }
+                    }
+                }
+            }
+            exit_sentry.sync(false);
             if let Some(b) = handle.try_state::<Arc<Backend>>() {
                 b.shutdown();
             }
@@ -356,7 +519,9 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{enable_autostart_once, scrub_sentry_event, scrub_sentry_log, sentry_options};
+    use super::{
+        read_app_prefs, scrub_sentry_event, scrub_sentry_log, sentry_options, AppPrefs,
+    };
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
@@ -448,29 +613,43 @@ mod tests {
     }
 
     #[test]
-    fn failed_autostart_enable_is_retried_before_marking_setup_complete() {
+    fn telemetry_is_blocked_until_setup_completes_and_respects_opt_out() {
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("syd-autostart-{nonce}"));
-        let marker = dir.join("autostart-eingerichtet");
-        let mut attempts = 0;
+        let dir = std::env::temp_dir().join(format!("syd-prefs-{nonce}"));
+        std::fs::create_dir_all(&dir).unwrap();
 
-        assert!(enable_autostart_once(&dir, || {
-            attempts += 1;
-            Err("Pluginfehler")
-        })
-        .is_err());
-        assert!(!marker.exists());
+        // Missing config.json (fresh first start before Gate.tsx) -> no telemetry.
+        let missing = read_app_prefs(&dir);
+        assert_eq!(missing, AppPrefs::default());
+        assert!(!missing.telemetry_allowed());
 
-        enable_autostart_once(&dir, || {
-            attempts += 1;
-            Ok::<(), &str>(())
-        })
+        // Incomplete setup -> still blocked even if telemetry_enabled is true.
+        std::fs::write(
+            dir.join("config.json"),
+            r#"{"setup_done": false, "telemetry_enabled": true}"#,
+        )
         .unwrap();
-        assert_eq!(attempts, 2);
-        assert!(marker.is_file());
+        assert!(!read_app_prefs(&dir).telemetry_allowed());
+
+        // Upgrade from older config without telemetry_enabled -> defaults to enabled once setup_done.
+        std::fs::write(dir.join("config.json"), r#"{"setup_done": true}"#).unwrap();
+        let upgraded = read_app_prefs(&dir);
+        assert!(upgraded.telemetry_allowed());
+        assert_eq!(upgraded.autostart_enabled, None);
+
+        // Explicit opt-out -> blocked.
+        std::fs::write(
+            dir.join("config.json"),
+            r#"{"setup_done": true, "telemetry_enabled": false, "autostart_enabled": false}"#,
+        )
+        .unwrap();
+        let opted_out = read_app_prefs(&dir);
+        assert!(!opted_out.telemetry_allowed());
+        assert_eq!(opted_out.autostart_enabled, Some(false));
+
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

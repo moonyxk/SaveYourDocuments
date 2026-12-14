@@ -552,3 +552,73 @@ def test_update_channel_is_saved_and_cached_separately(tmp_path, monkeypatch):
         result = c.post("/api/updates/check", json={}, headers=H).json()
         assert result["latest"] == "v98.0.0"
         assert calls == [False, True, False]
+
+
+def test_backup_and_export_write_single_audit_events(tmp_path):
+    client, state = make(tmp_path)
+    with client as c:
+        setup_key(c)
+        doc_id, _ = state.vault.add_document("rechnung.pdf", "application/pdf", [b"%PDF-1.4\nx"])
+        state.repo.confirm_document(doc_id, {"doc_type": "Rechnung"})
+
+        r = c.post("/api/system/backup", headers=H)
+        assert r.status_code == 200 and r.json()["ok"] is True
+        backup_events = state.vault.rows("SELECT * FROM audit_log WHERE event = 'backup.created'")
+        assert len(backup_events) == 1
+
+        dest = tmp_path / "export-ordner"
+        r = c.post("/api/export/run", json={"destination": str(dest)}, headers=H)
+        assert r.status_code == 200
+        export_events = state.vault.rows("SELECT * FROM audit_log WHERE event = 'export.done'")
+        assert len(export_events) == 1
+
+        r = c.post("/api/export/download", json={}, headers=H)
+        assert r.status_code == 200
+        export_events = state.vault.rows("SELECT * FROM audit_log WHERE event = 'export.done'")
+        assert len(export_events) == 2
+
+
+def test_setup_and_settings_gate_telemetry_and_autostart(tmp_path):
+    client, state = make(tmp_path)
+    with client as c:
+        pre = c.get("/api/status", headers=H).json()
+        assert pre["state"] == "setup"
+        assert pre["telemetry_enabled"] is False
+        assert pre["telemetry_preference"] is True
+        assert pre["autostart_enabled"] is None
+
+        created = c.post(
+            "/api/setup/create",
+            json={"mode": "key", "telemetry_enabled": False, "autostart_enabled": False},
+            headers=H,
+        )
+        assert created.status_code == 200
+        key = created.json()["recovery_key"]
+
+        confirmed = c.post(
+            "/api/setup/confirm",
+            json={"secret": key, "telemetry_enabled": False, "autostart_enabled": False},
+            headers=H,
+        )
+        assert confirmed.status_code == 200
+
+        post = c.get("/api/status", headers=H).json()
+        assert post["state"] == "ready"
+        assert post["telemetry_enabled"] is False
+        assert post["telemetry_preference"] is False
+        assert post["autostart_enabled"] is False
+        assert c.get("/api/settings", headers=H).json()["telemetry_enabled"] is False
+        assert c.get("/api/autostart", headers=H).json()["enabled"] is False
+
+        # Runtime toggles in Settings / AboutTab
+        updated = c.put("/api/settings", json={"telemetry_enabled": True}, headers=H)
+        assert updated.status_code == 200
+        assert updated.json()["telemetry_enabled"] is True
+        assert c.get("/api/status", headers=H).json()["telemetry_enabled"] is True
+        assert state.cfg.telemetry_enabled is True
+
+        auto = c.put("/api/autostart", json={"enabled": True}, headers=H)
+        assert auto.status_code == 200
+        assert auto.json()["enabled"] is True
+        assert c.get("/api/status", headers=H).json()["autostart_enabled"] is True
+        assert state.cfg.autostart_enabled is True

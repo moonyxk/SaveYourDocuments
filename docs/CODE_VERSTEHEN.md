@@ -188,7 +188,7 @@ ordnet die darunterstehende Funktion einer `GET`-Anfrage auf diesem Pfad zu.
 
 Die dauerhaft archivierten Dokumente und ihre Daten liegen in der verschlüsselten Datei `archiv.syd`. Dafür benutzt dein Projekt **SQLCipher**, eine verschlüsselte Variante der Datenbank SQLite.
 
-**Nicht jede Datei rund um die App ist dadurch automatisch verschlüsselt.** Beispielsweise liegen noch nicht bestätigte LocalSend-Eingänge vorübergehend unverschlüsselt im Staging-Ordner. Details zu den Speicherorten stehen in [ENTWICKLUNG.md](ENTWICKLUNG.md#was-wo-gespeichert-wird).
+**Auch die Eingangs-Quarantäne ist verschlüsselt, technische Rahmen-Dateien dagegen nicht:** Noch nicht bestätigte Uploads und LocalSend-Eingänge unter `eingang/` werden mit einem Schlüssel verschlüsselt, der aus dem geöffneten Archiv abgeleitet wird, und sind bei gesperrtem Archiv unlesbar. Technische Dateien ohne Dokumentinhalte – etwa `config.json` und die Tages-Logs unter `logs/` – liegen außerhalb von `archiv.syd` als normale Dateien vor. Details zu den Speicherorten stehen in [ENTWICKLUNG.md](ENTWICKLUNG.md#was-wo-gespeichert-wird).
 
 Für Lernversuche solltest du erfundene Dokumente und einen eigenen Test-Datenordner verwenden, nicht dein wichtiges Archiv.
 

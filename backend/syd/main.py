@@ -24,7 +24,7 @@ if _VERSION_SYNC.is_file() and (_REPO_ROOT / "version.txt").is_file():
 
 from . import logs  # noqa: E402
 from .api import create_app  # noqa: E402
-from .config import Paths, resolve_safe_dir, resolve_ui_dir  # noqa: E402
+from .config import AppConfig, Paths, resolve_safe_dir, resolve_ui_dir  # noqa: E402
 from .state import AppState  # noqa: E402
 from .telemetry import init_sentry  # noqa: E402
 
@@ -134,7 +134,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = p.parse_args(argv)
     logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
-    init_sentry()
+    paths = Paths(resolve_safe_dir(args.data_dir) if args.data_dir else None)
+    cfg = AppConfig.load(paths.root)
+    init_sentry(enabled=bool(cfg.setup_done and cfg.telemetry_enabled))
     try:
         asyncio.run(serve(args))
     except KeyboardInterrupt:

@@ -16,8 +16,13 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "service-runner.org",
+    "copyright": "Copyright © 2026 moonyxk (service-runner.org)",
+    "homepage": "https://service-runner.org/SaveYourDocuments/",
+    "licenseFile": "./installer-license.txt",
     "category": "Productivity",
     "shortDescription": "Lokales, verschlüsseltes Dokumentenarchiv",
+    "longDescription": "Lokales, verschlüsseltes Dokumentenarchiv für Windows mit Offline-Texterkennung (Tesseract), Fristenerinnerungen und Empfang vom Smartphone im eigenen WLAN.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
     "resources": {
       "../backend/dist/syd-backend/": "backend/"

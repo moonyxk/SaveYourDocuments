@@ -76,7 +76,7 @@ export default function Settings() {
           ) : tab === "entwickler" ? (
             <DevTab />
           ) : (
-            <AboutTab />
+            <AboutTab settings={settings.data} />
           )}
         </div>
       </div>

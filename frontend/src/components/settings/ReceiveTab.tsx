@@ -21,7 +21,7 @@ function ReceiveCard({ settings }: { settings: Json }) {
     <Section
       id="st-recv"
       title="Empfang vom Handy"
-      intro="Mit LocalSend überträgst du ausgewählte Fotos über dasselbe lokale WLAN an diesen Computer. Bis zur Übernahme liegen sie vorübergehend unverschlüsselt im Importbereich; danach im verschlüsselten Archiv."
+      intro="Mit LocalSend überträgst du ausgewählte Fotos über dasselbe lokale WLAN an diesen Computer. Schon im Importbereich werden empfangene Dateien verschlüsselt abgelegt und nach der Übernahme ins Archiv verschoben."
     >
       <div className="row wrap spread" style={{ marginBottom: ".5rem" }}>
         <Switch

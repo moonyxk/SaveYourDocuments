@@ -54,21 +54,70 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "prerelease=$($version.Contains('-').ToString().ToLower())" >> $env:GITHUB_OUTPUT
+      - name: Test-Gate (Frontend, Tesseract, Backend, Rust)
+        shell: pwsh
+        run: |
+          Push-Location frontend
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw "Frontend npm ci fehlgeschlagen." }
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { throw "Frontend Typecheck fehlgeschlagen." }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw "Frontend-Tests fehlgeschlagen." }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw "Frontend-Build fehlgeschlagen." }
+          Pop-Location
+
+          ./scripts/fetch-tesseract.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Tesseract-Bereitstellung fehlgeschlagen." }
+
+          python -m venv backend/.venv-test
+          if ($LASTEXITCODE -ne 0) { throw "Test-Venv konnte nicht erstellt werden." }
+          & backend/.venv-test/Scripts/python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip-Upgrade fehlgeschlagen." }
+          & backend/.venv-test/Scripts/python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt -e backend
+          if ($LASTEXITCODE -ne 0) { throw "Backend-Testabhängigkeiten fehlgeschlagen." }
+
+          Push-Location backend
+          & .venv-test/Scripts/ruff check .
+          if ($LASTEXITCODE -ne 0) { throw "Backend Ruff-Check fehlgeschlagen." }
+          & .venv-test/Scripts/ruff format --check .
+          if ($LASTEXITCODE -ne 0) { throw "Backend Ruff-Formatierung fehlgeschlagen." }
+          $env:SYD_TESSERACT = "C:\Program Files\Tesseract-OCR\tesseract.exe"
+          $env:SYD_TESSDATA = (Resolve-Path "packaging/tesseract/tessdata").Path
+          & .venv-test/Scripts/python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { throw "Backend-Tests fehlgeschlagen." }
+          Pop-Location
+          Remove-Item -Recurse -Force backend/.venv-test
+
+          New-Item -ItemType Directory -Path backend/dist/syd-backend -Force | Out-Null
+          New-Item -ItemType File -Path backend/dist/syd-backend/.keep -Force | Out-Null
+          Push-Location src-tauri
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw "Rust-Tests fehlgeschlagen." }
+          Pop-Location
       - name: Windows-Installer bauen
         shell: pwsh
         run: ./scripts/build-windows.ps1
-      - name: GitHub Release erstellen
+      - name: SHA256SUMS.txt erzeugen und GitHub Release erstellen
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $installer = "src-tauri/target/release/bundle/nsis/Save Your Documents_${{ steps.version.outputs.version }}_x64-setup.exe"
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $installerName = "Save Your Documents_${{ steps.version.outputs.version }}_x64-setup.exe"
+          $installer = Join-Path $nsisDir $installerName
           if (-not (Test-Path -LiteralPath $installer)) {
             throw "Der erwartete Installer wurde nicht erstellt: $installer"
           }
 
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksums = Join-Path $nsisDir "SHA256SUMS.txt"
+          "$hash  $installerName`n" | Set-Content -LiteralPath $checksums -NoNewline -Encoding utf8NoBOM
+          Write-Host "SHA256: $hash  $installerName"
+
           $arguments = @(
-            "release", "create", "${{ steps.version.outputs.tag }}", $installer,
+            "release", "create", "${{ steps.version.outputs.tag }}", $installer, $checksums,
             "--target", "${{ github.sha }}",
             "--title", "Save Your Documents ${{ steps.version.outputs.version }}",
             "--generate-notes"

@@ -51,6 +51,8 @@ class AppConfig:
     last_backup: str | None = None
     last_integrity_check: str | None = None
     firewall_prompted: bool = False
+    telemetry_enabled: bool = True
+    autostart_enabled: bool | None = None
 
     @classmethod
     def load(cls, root: Path) -> AppConfig:

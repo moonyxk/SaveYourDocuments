@@ -8,6 +8,11 @@ import sys
 
 RULE_NAME = "Save Your Documents (LocalSend TCP)"
 DISCOVERY_RULE_NAME = "Save Your Documents (LocalSend UDP)"
+LEGACY_RULE_NAME = "Save Your Documents (LocalSend)"
+BACKEND_EXE = "syd-backend.exe"
+_FIREWALL_RULES_KEY = (
+    r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"
+)
 _NO_WINDOW = 0x08000000
 
 
@@ -29,20 +34,71 @@ def _named_rule_exists(name: str) -> bool | None:
     return out.returncode == 0
 
 
+def _iter_firewall_rule_strings() -> list[str] | None:
+    if not supported():
+        return None
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _FIREWALL_RULES_KEY) as key:
+            count = winreg.QueryInfoKey(key)[1]
+            values: list[str] = []
+            for idx in range(count):
+                _name, data, _kind = winreg.EnumValue(key, idx)
+                if isinstance(data, str):
+                    values.append(data)
+            return values
+    except OSError:
+        return None
+
+
+def _is_blocking_backend_rule(rule_spec: str) -> bool:
+    """Erkennt eingehende Windows-Defender-Blockregeln auf syd-backend.exe im privaten Profil."""
+    fields: dict[str, list[str]] = {}
+    for token in rule_spec.split("|"):
+        if "=" not in token:
+            continue
+        k, v = token.split("=", 1)
+        fields.setdefault(k.strip().lower(), []).append(v.strip())
+    actions = {v.lower() for v in fields.get("action", ())}
+    active = {v.lower() for v in fields.get("active", ())}
+    dirs = {v.lower() for v in fields.get("dir", ())}
+    if "block" not in actions or "true" not in active or "in" not in dirs:
+        return False
+    apps = [v.replace("/", "\\").lower() for v in fields.get("app", ())]
+    if not any(app == BACKEND_EXE or app.endswith("\\" + BACKEND_EXE) for app in apps):
+        return False
+    profiles = {v.lower() for v in fields.get("profile", ())}
+    return not profiles or "private" in profiles or "any" in profiles
+
+
+def _blocking_backend_rule_exists() -> bool:
+    rules = _iter_firewall_rule_strings()
+    if not rules:
+        return False
+    return any(_is_blocking_backend_rule(spec) for spec in rules)
+
+
 def rule_exists() -> bool | None:
     if not supported():
         return None
     rules = (_named_rule_exists(RULE_NAME), _named_rule_exists(DISCOVERY_RULE_NAME))
     if None in rules:
         return None
-    return all(rules)
+    if not all(rules):
+        return False
+    return not _blocking_backend_rule_exists()
+
+
+def delete_rule_args(name: str) -> list[str]:
+    return ["advfirewall", "firewall", "delete", "rule", f"name={name}"]
 
 
 def add_rule_args(port: int) -> list[str]:
     return [
         "advfirewall", "firewall", "add", "rule", f"name={RULE_NAME}",
         "dir=in", "action=allow", "protocol=TCP", f"localport={port}",
-        "profile=any", "remoteip=localsubnet",
+        "profile=private", "remoteip=localsubnet",
     ]  # fmt: skip
 
 
@@ -50,19 +106,32 @@ def discovery_rule_args(port: int) -> list[str]:
     return [
         "advfirewall", "firewall", "add", "rule", f"name={DISCOVERY_RULE_NAME}",
         "dir=in", "action=allow", "protocol=UDP", f"localport={port}",
-        "profile=any", "remoteip=localsubnet",
+        "profile=private", "remoteip=localsubnet",
     ]  # fmt: skip
 
 
+def _quote_args(args: list[str]) -> str:
+    return " ".join("'" + arg.replace("'", "''") + "'" for arg in args)
+
+
 def add_rule(port: int) -> dict:
-    """Fordert per UAC Administratorrechte an und legt die Regel an."""
+    """Fordert per UAC Administratorrechte an und legt die Regeln sauber neu an."""
     if not supported():
         return {"ok": False, "error": "nur_windows"}
-    commands = []
+    commands = ["$ruleErrors = 0"]
+    for existing_name in (RULE_NAME, DISCOVERY_RULE_NAME, LEGACY_RULE_NAME):
+        commands.append(f"& netsh {_quote_args(delete_rule_args(existing_name))} *> $null")
+    commands.append(
+        "Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | "
+        f"Where-Object {{ $_.Program -like '*\\{BACKEND_EXE}' -or $_.Program -eq '{BACKEND_EXE}' }} | "
+        "Get-NetFirewallRule -ErrorAction SilentlyContinue | "
+        "Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | "
+        "Remove-NetFirewallRule -ErrorAction SilentlyContinue"
+    )
     for args in (add_rule_args(port), discovery_rule_args(port)):
-        command = " ".join("'" + arg.replace("'", "''") + "'" for arg in args)
-        commands.extend((f"& netsh {command}", "if ($LASTEXITCODE -ne 0) { $ruleErrors++ }"))
-    commands.insert(0, "$ruleErrors = 0")
+        commands.extend(
+            (f"& netsh {_quote_args(args)}", "if ($LASTEXITCODE -ne 0) { $ruleErrors++ }")
+        )
     commands.append("exit $ruleErrors")
     encoded = base64.b64encode("\n".join(commands).encode("utf-16le")).decode("ascii")
     ps = (

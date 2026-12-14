@@ -1,0 +1,25 @@
+{
+  "_kommentar": "Vorlage fuer lokale Goldset-Messungen unter backend/goldset-lokal/sollwerte.json (git-ignoriert). Niemals echte Personendaten committen!",
+  "heute": "2026-04-19",
+  "dokumente": [
+    {
+      "name": "01-beispiel-rechnung",
+      "aktiv": false,
+      "dateien": ["01-beispiel-rechnung.pdf"],
+      "erwartet": {
+        "firma": "Stadtwerke Musterstadt GmbH",
+        "datum": "15.03.2026",
+        "betrag": "84,50 €",
+        "art": "Rechnung",
+        "bereich": "Strom & Gas"
+      },
+      "fristen": {
+        "zahlungsziel": "29.03.2026"
+      },
+      "referenzen": {
+        "rechnungsnummer": "RE-2026-1042",
+        "kundennummer": "KD-998877"
+      }
+    }
+  ]
+}

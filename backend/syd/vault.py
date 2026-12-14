@@ -303,6 +303,12 @@ MIGRATIONS: list[str] = [
         purged_at TEXT NOT NULL
     );
     """,
+    """
+    CREATE TABLE vault_meta (
+        key TEXT PRIMARY KEY,
+        value BLOB NOT NULL
+    );
+    """,
 ]
 
 Key = bytes | str  # bytes: zufaelliger 32-Byte-Schluessel, str: Passwort
@@ -365,7 +371,8 @@ class Vault:
     def __init__(self, conn: sqlcipher3.Connection, path: Path, key: Key):
         self._conn = conn
         self.path = path
-        self._key = key
+        self._key: Key = key
+        self._quarantine_key: bytes | None = None
         self.lock = threading.RLock()
         self._depth = 0
 
@@ -392,10 +399,35 @@ class Vault:
         conn.execute("PRAGMA journal_mode = WAL")
         vault = cls(conn, p, key)
         vault._migrate()
+        vault._init_quarantine_key()
         return vault
+
+    def _init_quarantine_key(self) -> None:
+        from . import quarantine
+
+        with self.tx():
+            row = self.row("SELECT value FROM vault_meta WHERE key = 'quarantine_ikm'")
+            if row is None or len(bytes(row["value"])) != 32:
+                ikm = secrets.token_bytes(32)
+                self.execute(
+                    "INSERT OR REPLACE INTO vault_meta (key, value) VALUES ('quarantine_ikm', ?)",
+                    (ikm,),
+                )
+            else:
+                ikm = bytes(row["value"])
+        self._quarantine_key = quarantine.derive_key(ikm)
+
+    @property
+    def quarantine_key(self) -> bytes:
+        with self.lock:
+            if self._quarantine_key is None:
+                raise VaultError("Das Archiv ist geschlossen.")
+            return self._quarantine_key
 
     def close(self) -> None:
         with self.lock:
+            self._quarantine_key = None
+            self._key = ""
             self._conn.close()
 
     # --- Zugriff fuer die Dienste (thread-sicher, verschachtelbare Transaktionen) ----

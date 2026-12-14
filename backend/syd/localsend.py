@@ -251,6 +251,7 @@ class Receiver:
         session_timeout: float = 600.0,
         decision_timeout: float = 120.0,
         max_requests_per_minute: int = 20,
+        quarantine_key: bytes | None = None,
     ):
         self.quarantine_dir = Path(quarantine_dir)
         self.quarantine_dir.mkdir(parents=True, exist_ok=True)
@@ -268,6 +269,7 @@ class Receiver:
         self.session_timeout = session_timeout
         self.decision_timeout = decision_timeout
         self.max_requests_per_minute = max_requests_per_minute
+        self.quarantine_key = quarantine_key
         self.session: _Session | None = None
         self._pending = False
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -469,7 +471,14 @@ class Receiver:
         head = b""
         status: tuple[int, dict | None] = (200, None)
         try:
-            with target.open("wb") as out:
+            from . import quarantine
+
+            writer_ctx = (
+                quarantine.Writer(target, self.quarantine_key)
+                if self.quarantine_key is not None
+                else target.open("wb")
+            )
+            with writer_ctx as out:
                 async for chunk in stream:
                     size += len(chunk)
                     if size > min(self.max_file_size, meta.size):

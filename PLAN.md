@@ -388,14 +388,14 @@ Am 2026-12-09 entschieden:
 - **Kontrastkorrektur:** automatisch nur in der OCR-Vorverarbeitung; das archivierte Bild bleibt unverändert.
 - **Schriftgröße:** die bisherige Standardschriftgröße bleibt bestehen.
 - **OCR-Zielwerte:** erst nach einer Baseline mit einem repräsentativen Gold-Set festlegen.
-- **Telemetrie und Datenschutz:** bestehende Telemetrieeinstellung beibehalten; die Datenschutzrichtlinie muss der Produktverantwortliche vor Release prüfen und freigeben.
-- **Schriften:** OFL-1.1- und Copyright-Hinweise für Inter und JetBrains Mono in der Frontend-Ausgabe mitliefern.
+- **Telemetrie und Datenschutz:** Sentry-Fehlerdiagnose auf Opt-out ab Erststart umgestellt (vor Abschluss der Ersteinrichtung keinerlei Übertragung, Schalter im Einrichtungsdialog und jederzeit in den Einstellungen); `DATENSCHUTZ.md` liegt vor und wird vor dem finalen Release vom Produktverantwortlichen kurz freigegeben.
+- **Schriften und Drittanbieter-Lizenzen:** vollständige `THIRD-PARTY-NOTICES.txt` (inkl. OFL-1.1, CPython, Tesseract/MinGW-DLLs, SQLCipher/OpenSSL, PDFium, Pillow, `pi-heif`, Rust- und npm-Pakete) in App und Installer eingebunden; `pillow-heif` (`libx265`/GPLv2) durch `pi-heif` (LGPLv3) ersetzt.
+- **Eingangs-Quarantäne ([moonyxk/SaveYourDocuments#26](https://github.com/moonyxk/SaveYourDocuments/issues/26)):** Upload- und LocalSend-Dateien unter `eingang/` werden mit einem aus dem geöffneten Archiv abgeleiteten AES-256-GCM-Schlüssel verschlüsselt und sind bei gesperrtem Archiv unlesbar.
 
 Noch offen:
 
-- **Hell-Variante:** aktuell nicht für die stabile Freigabe eingeplant; ob sie später ergänzt wird, ist eine nicht release-blockierende Produktfrage.
-- **Echte OCR-Dokumente:** mindestens 30 anonymisierte Dokumente mit Soll-Werten, einschließlich schlechter Handyfotos und mehrseitiger Briefe, für die Qualitätsabnahme bereitstellen.
-- **LocalSend-Staging:** entscheiden, ob die bis zur Importbestätigung unverschlüsselte Quarantäne akzeptabel ist; siehe [moonyxk/SaveYourDocuments#26](https://github.com/moonyxk/SaveYourDocuments/issues/26).
+- **Hell-Variante / Basis- vs. Erweiterte Ansicht ([moonyxk/SaveYourDocuments#42](https://github.com/moonyxk/SaveYourDocuments/issues/42)):** bewusst auf Post-1.0 verschoben.
+- **Echte OCR-Dokumente:** mindestens 30 anonymisierte Dokumente mit Soll-Werten, einschließlich schlechter Handyfotos und mehrseitiger Briefe, mit `backend/scripts/goldset.py --real` für die Qualitätsabnahme auswerten.
 
 ## 9. Quellen (Recherche 2026-10-28, teils Sekundaerquellen)
 
@@ -416,6 +416,6 @@ Noch offen:
 
 **Stand 2026-12-06:** M0b bis M8 sind funktional umgesetzt. Linux-Tests und CI decken Backend, Oberflaeche und Rust-Huelle ab. Die fruehere Windows-11-Teilabnahme auf Build 26200 bestand 144 Backend-Tests (1 uebersprungen), Ruff/Format, Frontend-Typecheck/7 Tests/Build, DPAPI, Sidecar-Smoke-Test, synthetische OCR-/BLOB-Benchmarks, UI-Workflows, Software-Backup/Restore und LocalSend-Loopback. Die ZIP-API lieferte HTTP 200 und ein geprueftes Archiv; die Browser-Dateiablage wurde im spaeteren Lauf nachgeholt. Beim nativen Lauf auf Build 26300 bestanden 149 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked`, vier Rust-Tests, Sidecar-Smoke-Test, Tauri-/NSIS-Releasebuild (60,51 MiB) und stille Installation/Deinstallation des aktuellen Bundles in einem isolierten Verzeichnis. Die installierte App zeigte die Einrichtungsansicht und startete den Sidecar; das Token blieb in `sessionStorage`, der Autostart-Run-Eintrag wurde angelegt und vom Uninstaller entfernt. Nach Zweitstart blieb eine App-/Backend-Instanz aktiv. Der lokale Browser-Smoke-Test hatte keine Konsolenfehler. Der ZIP-Export wurde ueber die Export-UI im eigenstaendigen Chromium-Browser bis zur gespeicherten Datei geprueft; ZIP-CRC, Mitgliedspfad und Nutzdaten stimmten bytegenau mit der Archivdatei ueberein (synthetischer Beleg). Nachtraeglich wurden PIN-Sperre und Offline-Fallback fuer Ollama sowie Fehlerpfade fuer beschaedigte/leer erkannte Dokumente und Import-/Job-Wiederaufnahme getestet; die offenen UI-Befunde wurden behoben. Das synthetische OCR-Goldset erreichte 95 % (sauber), 94 % (Rauschen), 93 % (Foto) und 47 % (`--hard`); echte Dokumente fehlen. Offen bleiben Tray, Autostart nach Windows-Login, Benachrichtigungen, Upgrade/Neuinstallation, Firewall, echter LocalSend-Peer/Discovery, USB/Zweit-PC, Signierung und Update auf ein neueres Release. Details stehen in `TODO.md` und `docs/SPIKES.md`.
 
-Das erste GitHub-Release `v0.2.3` wurde am 2026-11-10 veroeffentlicht. `version.txt` steht weiterhin auf `0.2.3`; der aktuelle Entwicklungsstand enthaelt Aenderungen nach diesem Release.
+Das erste GitHub-Release `v0.2.3` wurde am 2026-11-10 veroeffentlicht, gefolgt vom Vorab-Release `v0.2.4-beta` am 2026-12-06. `version.txt` steht bis zum Abschluss der Endabnahmen auf `0.2.4-beta` (da eine Aenderung mit Push auf `main` den Release-Workflow ausloest); der aktuelle Entwicklungsstand enthaelt alle Vorbereitungen fuer `1.0.0`.
 
 Alle offenen Produktions-Release- und Abnahmepunkte stehen zentral in `TODO.md`; technische Ergebnisse stehen in `docs/SPIKES.md`.

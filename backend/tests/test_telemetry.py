@@ -1,7 +1,14 @@
 import sentry_sdk
 
 from syd import __version__
-from syd.telemetry import _before_send, _before_send_log, init_sentry
+from syd.telemetry import (
+    _before_send,
+    _before_send_log,
+    _reset_for_tests,
+    init_sentry,
+    is_enabled,
+    sync_telemetry,
+)
 
 
 def test_sentry_error_scrubbing_keeps_only_safe_diagnostics() -> None:
@@ -85,13 +92,33 @@ def test_sentry_logs_accept_only_static_startup_message() -> None:
 
 
 def test_sentry_init_configures_release_health(monkeypatch) -> None:
-    options = {}
+    _reset_for_tests()
+    calls: list[dict] = []
+    logs: list[str] = []
     monkeypatch.setenv("SENTRY_DSN", "https://public@example.com/1")
     monkeypatch.delenv("SENTRY_SPOTLIGHT", raising=False)
-    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: options.update(kwargs))
-    monkeypatch.setattr(sentry_sdk.logger, "info", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(sentry_sdk.logger, "info", lambda msg, *_a, **_kw: logs.append(msg))
 
-    init_sentry()
+    # Pre-Gate (setup_done=False) -> zero Sentry calls
+    init_sentry(enabled=False)
+    assert calls == []
+    assert logs == []
+    assert is_enabled() is False
 
+    # Post-Gate with consent -> initializes once and emits startup log once
+    sync_telemetry(True)
+    assert len(calls) == 1
+    options = calls[0]
     assert options["release"] == f"save-your-documents@{__version__}"
     assert options["auto_session_tracking"] is True
+    assert logs == ["backend.started"]
+    assert is_enabled() is True
+
+    # Opt-out at runtime -> immediately disables SDK and drops callbacks
+    sync_telemetry(False)
+    assert is_enabled() is False
+    assert calls[-1] == {"dsn": None}
+    assert options["before_send"]({"exception": {"values": [{"type": "ValueError"}]}}, {}) is None
+    assert options["before_send_log"]({"body": "backend.started"}, {}) is None
+    _reset_for_tests()

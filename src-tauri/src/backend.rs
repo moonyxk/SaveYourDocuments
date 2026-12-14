@@ -56,6 +56,7 @@ impl Backend {
             .arg("--parent-pid")
             .arg(std::process::id().to_string())
             .env("SYD_TOKEN", &token)
+            .env("SYD_SHELL", "tauri")
             .env("SENTRY_DSN", sentry_dsn)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -108,14 +109,32 @@ impl Backend {
 
     /// Minimaler HTTP/1.1-Aufruf; mehr braucht die Hülle nicht (nur lokal, nur kleine JSON-Antworten).
     pub fn request(&self, method: &str, path: &str) -> Result<(u16, String), String> {
+        self.request_json(method, path, "{}")
+    }
+
+    pub fn request_json(
+        &self,
+        method: &str,
+        path: &str,
+        json_body: &str,
+    ) -> Result<(u16, String), String> {
         let addr: SocketAddr = ([127, 0, 0, 1], self.port).into();
         let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).map_err(|e| e.to_string())?;
         s.set_read_timeout(Some(Duration::from_secs(10))).ok();
         s.set_write_timeout(Some(Duration::from_secs(5))).ok();
-        let req = format!(
-            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-SYD-Token: {}\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}",
-            self.port, self.token
-        );
+        let req = if method == "GET" {
+            format!(
+                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-SYD-Token: {}\r\nConnection: close\r\n\r\n",
+                self.port, self.token
+            )
+        } else {
+            format!(
+                "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-SYD-Token: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json_body}",
+                self.port,
+                self.token,
+                json_body.len()
+            )
+        };
         s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
         let mut raw = Vec::new();
         s.read_to_end(&mut raw).map_err(|e| e.to_string())?;

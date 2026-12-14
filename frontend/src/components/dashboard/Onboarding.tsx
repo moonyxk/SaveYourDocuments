@@ -1,11 +1,39 @@
-import { type Json } from "../../lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, errorText, type Json } from "../../lib/api";
 import { useNav } from "../../lib/nav";
+import { Spinner, useUi } from "../ui";
 
 /** Erklaerung fuer ein leeres Archiv: die drei Schritte und die LocalSend-Anleitung. */
 export function Onboarding({ status }: { status: Json | undefined }) {
   const { go } = useNav();
+  const qc = useQueryClient();
+  const { toast, confirm } = useUi();
   const alias: string = status?.alias ?? "Save Your Documents";
   const running = Boolean(status?.running);
+  const fw = useQuery({ queryKey: ["firewall"], queryFn: () => api.get<Json>("/api/firewall") });
+  const allowFw = useMutation({
+    mutationFn: () => api.post<Json>("/api/firewall/allow"),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ["firewall"] });
+      if (r.ok) toast("Firewall-Regel angelegt");
+      else
+        toast(
+          "Die Firewall-Regel wurde nicht angelegt. Bestätige die Windows-Abfrage mit „Ja“ und versuche es erneut.",
+          "bad",
+        );
+    },
+    onError: (e) => toast(errorText(e), "bad"),
+  });
+
+  const askFirewall = async () => {
+    const ok = await confirm({
+      title: "Firewall-Regel für das Heimnetz anlegen?",
+      text: "Windows zeigt gleich ein Fenster „Benutzerkontensteuerung“ und fragt, ob Änderungen erlaubt sind. Wähle „Ja“. Die Freigabe gilt nur für private lokale Netzwerke (Heimnetz/WLAN), nicht für öffentliche WLANs oder das Internet.",
+      confirmLabel: "Freigabe einrichten",
+    });
+    if (ok) allowFw.mutate();
+  };
+  const firewallMissing = fw.data?.supported === true && fw.data?.rule === false;
 
   return (
     <section className="card" aria-labelledby="start-title">
@@ -66,10 +94,22 @@ export function Onboarding({ status }: { status: Json | undefined }) {
               Empfang einstellen
             </button>
           ) : null}
+          {firewallMissing ? (
+            <button className="btn secondary small" disabled={allowFw.isPending} onClick={() => void askFirewall()}>
+              Windows-Firewall freigeben
+            </button>
+          ) : null}
           <button className="btn primary small" onClick={() => go("import")}>
             Fotos vom Computer auswählen
           </button>
+          {allowFw.isPending ? <Spinner label="Warte auf Bestätigung in Windows …" /> : null}
         </div>
+        {firewallMissing ? (
+          <p className="hint" style={{ marginTop: ".75rem", marginBottom: 0 }}>
+            <strong>Hinweis:</strong> Für diesen Computer fehlt noch die Windows-Firewall-Regel. Wenn dein Handy{" "}
+            <span className="mono">„{alias}“</span> im WLAN nicht findet, klicke oben auf „Windows-Firewall freigeben“.
+          </p>
+        ) : null}
       </div>
     </section>
   );

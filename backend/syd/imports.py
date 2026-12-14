@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from . import quarantine
 from .localsend import ALLOWED_MIME, Batch, sanitize_filename, sniff_mime
 from .repo import ArchiveError, NotFoundError, Repo
 from .util import now_iso
@@ -58,6 +59,68 @@ class ImportService:
         self.staging = Path(staging_dir)
         self.staging.mkdir(parents=True, exist_ok=True)
         self.on_new_document = on_new_document
+        self._migrate_plaintext_pending()
+
+    def _migrate_plaintext_pending(self) -> None:
+        """Verschluesselt aus aelteren Versionen stammende Klartextdateien im Eingang."""
+        staging_root = self.staging.resolve()
+        key = self.v.quarantine_key
+        for row in self.v.rows("SELECT path FROM import_file WHERE state = 'wartet'"):
+            try:
+                resolved = Path(row["path"]).resolve()
+            except OSError:
+                continue
+            if not resolved.is_relative_to(staging_root) or not resolved.is_file():
+                continue
+            if not quarantine.is_encrypted_file(resolved):
+                quarantine.write_bytes(resolved, resolved.read_bytes(), key)
+
+    def cleanup_orphans(self) -> None:
+        """Entfernt verwaiste Dateien und leere Unterordner aus abgebrochenen Sitzungen."""
+        staging_root = self.staging.resolve()
+        active: set[Path] = set()
+        for row in self.v.rows("SELECT path FROM import_file WHERE state = 'wartet'"):
+            try:
+                active.add(Path(row["path"]).resolve())
+            except OSError:
+                continue
+        for item in sorted(staging_root.rglob("*"), reverse=True):
+            try:
+                resolved = item.resolve()
+            except OSError:
+                continue
+            if resolved.is_file() and resolved not in active:
+                resolved.unlink(missing_ok=True)
+            elif resolved.is_dir() and resolved not in (staging_root, staging_root / "localsend"):
+                try:
+                    resolved.rmdir()
+                except OSError:
+                    pass
+
+    def _read_staged(self, path: Path) -> bytes:
+        staging_root = self.staging.resolve()
+        try:
+            resolved = Path(path).resolve()
+        except OSError as exc:
+            raise ArchiveError(
+                "Die Datei im Eingang wurde nicht mehr gefunden.", "datei_fehlt", 410
+            ) from exc
+        if not resolved.is_relative_to(staging_root) or not resolved.is_file():
+            raise ArchiveError(
+                "Die Datei im Eingang wurde nicht mehr gefunden.", "datei_fehlt", 410
+            )
+        if not quarantine.is_encrypted_file(resolved):
+            raw = resolved.read_bytes()
+            quarantine.write_bytes(resolved, raw, self.v.quarantine_key)
+            return raw
+        try:
+            return quarantine.read_bytes(resolved, self.v.quarantine_key)
+        except quarantine.QuarantineError as exc:
+            raise ArchiveError(
+                "Die Datei im Eingang konnte nicht entschlüsselt werden.",
+                "quarantaene_defekt",
+                422,
+            ) from exc
 
     # --- Aufnahme in die Quarantaene --------------------------------------------------
 
@@ -95,7 +158,7 @@ class ImportService:
                 rejected.append({"name": clean, "reason": "Die Datei ist leer."})
                 continue
             path = sdir / f"{n:03d}-{clean}"
-            path.write_bytes(data)
+            quarantine.write_bytes(path, data, self.v.quarantine_key)
             accepted.append((clean, path, len(data), hashlib.sha256(data).hexdigest(), mime))
         if not accepted:
             shutil.rmtree(sdir, ignore_errors=True)
@@ -105,6 +168,10 @@ class ImportService:
 
     def register_localsend(self, batch: Batch) -> int:
         """Vom Empfaenger aufgerufen, wenn eine Sitzung komplett ist. Dateien bleiben in ihrer Quarantaene."""
+        key = self.v.quarantine_key
+        for f in batch.files:
+            if f.path.is_file() and not quarantine.is_encrypted_file(f.path):
+                quarantine.write_bytes(f.path, f.path.read_bytes(), key)
         files = [(f.original_name, f.path, f.size, f.sha256, f.mime) for f in batch.files]
         known = self.v.row(
             "SELECT id FROM trusted_device WHERE fingerprint = ?", (batch.device.fingerprint,)
@@ -154,13 +221,7 @@ class ImportService:
 
     def file_bytes(self, file_id: int) -> tuple[bytes, str]:
         row = self.file(file_id)
-        staging_root = self.staging.resolve()
-        path = Path(row["path"]).resolve()
-        if not path.is_relative_to(staging_root) or not path.is_file():
-            raise ArchiveError(
-                "Die Datei im Eingang wurde nicht mehr gefunden.", "datei_fehlt", 410
-            )
-        raw = path.read_bytes()
+        raw = self._read_staged(Path(row["path"]))
         mime = sniff_mime(raw[:16]) or "application/octet-stream"
         return raw, mime
 
@@ -198,15 +259,15 @@ class ImportService:
         duplicates: list[int] = []
         archived: list[int] = []
         entries = [(g, None) for g in groups] + [([fid], DISCARD_REASON) for fid in discard]
+        staged_payloads: dict[int, bytes] = {}
         for fids, _reason in entries:
-            rows = [open_files[f] for f in fids]
-            if any(not Path(r["path"]).exists() for r in rows):
-                raise ArchiveError("Eine Datei im Eingang fehlt.", "datei_fehlt", 410)
+            for fid in fids:
+                staged_payloads[fid] = self._read_staged(Path(open_files[fid]["path"]))
         with self.v.tx():
             space_saving = self.repo.get_setting("space_saving")
             for fids, reason in entries:
                 rows = [open_files[f] for f in fids]
-                originals = [Path(r["path"]).read_bytes() for r in rows]
+                originals = [staged_payloads[f] for f in fids]
                 parts = [
                     _lossless_photo(data, r["mime"], r["name"])
                     if space_saving and not reason

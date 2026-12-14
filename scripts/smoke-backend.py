@@ -68,19 +68,23 @@ def main() -> int:
                 print("FEHLER: kein SYD_READY")
                 return 1
 
-            def call(path: str, method: str = "GET", auth: bool = True):
-                req = urllib.request.Request(
-                    f"http://127.0.0.1:{port}{path}", method=method
-                )
+            def call(
+                path: str,
+                method: str = "GET",
+                auth: bool = True,
+                payload: dict | None = None,
+            ):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method)
                 if auth:
                     req.add_header("X-SYD-Token", token)
-                if method == "POST":
-                    req.data = b"{}"
+                if method in ("POST", "PUT"):
+                    req.data = json.dumps(payload or {}).encode("utf-8")
                     req.add_header("Content-Type", "application/json")
                 return urllib.request.urlopen(req, timeout=10)
 
             status = json.load(call("/api/status"))
             assert status["state"] == "setup", status
+            assert status["telemetry_enabled"] is False, status
             html = call("/", auth=False).read().decode()
             assert '<div id="root">' in html, "Oberflaeche wird nicht ausgeliefert"
             try:
@@ -89,11 +93,25 @@ def main() -> int:
                 return 1
             except urllib.error.HTTPError as exc:
                 assert exc.code == 401
+            # Exercise Vault (SQLCipher) and Sentry SDK dynamic integrations after setup completion.
+            call(
+                "/api/setup/create",
+                "POST",
+                payload={
+                    "mode": "password",
+                    "password": "smoke-test-password",
+                    "telemetry_enabled": True,
+                },
+            )
+            confirmed = json.load(
+                call("/api/setup/confirm", "POST", payload={"secret": "smoke-test-password"})
+            )
+            assert confirmed["state"] == "ready", confirmed
+            ready_status = json.load(call("/api/status"))
+            assert ready_status["telemetry_enabled"] is True, ready_status
             call("/api/shutdown", "POST")
             proc.wait(timeout=20)
-            print(
-                "OK: Backend startet, liefert die Oberflaeche aus und beendet sich sauber."
-            )
+            print("OK: Backend startet, liefert die Oberflaeche aus und beendet sich sauber.")
             return 0
         finally:
             if proc.poll() is None:

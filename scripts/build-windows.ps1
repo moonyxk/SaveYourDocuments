@@ -17,7 +17,8 @@ $root = (Resolve-Path "$PSScriptRoot\..").Path
 
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object -TypeName System.Security.Principal.WindowsPrincipal -ArgumentList $identity
-if (-not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
+$needsTesseractInstall = -not (Test-Path -LiteralPath "C:\Program Files\Tesseract-OCR\tesseract.exe")
+if ($needsTesseractInstall -and -not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $powerShellExecutable = Join-Path $PSHOME "powershell.exe"
     if ($PSVersionTable.PSEdition -eq "Core") {
         $powerShellExecutable = Join-Path $PSHOME "pwsh.exe"

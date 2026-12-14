@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
+import os
 import time
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import backups, keystore
+from . import backups, keystore, telemetry
 from .config import AppConfig, Paths
 from .deadlines import Deadlines
 from .exporter import Exporter
@@ -134,6 +136,13 @@ class AppState:
         assert v is not None
         self.repo = Repo(v, today=self.today)
         self.repo.ensure_defaults()
+        stored_tel = v.row("SELECT value FROM settings WHERE key = 'telemetry_enabled'")
+        if stored_tel is not None:
+            tel = bool(json.loads(stored_tel["value"]))
+            if self.cfg.telemetry_enabled != tel:
+                self.cfg.telemetry_enabled = tel
+                self.cfg.save(self.paths.root)
+        telemetry.sync_telemetry(bool(self.cfg.setup_done and self.cfg.telemetry_enabled))
         self.deadlines = Deadlines(self.repo)
         self.linking = Linking(self.repo)
         self.jobs = JobQueue(
@@ -144,6 +153,7 @@ class AppState:
         self.importer = ImportService(
             self.repo, self.paths.staging, on_new_document=lambda _id: self.jobs.notify()
         )
+        self.importer.cleanup_orphans()
         self.exporter = Exporter(self.repo)
         self.ls = LocalSendService(
             repo=self.repo,
@@ -229,7 +239,6 @@ class AppState:
         self.backup_error = None
         self.cfg.last_backup = datetime.now().isoformat(timespec="seconds")
         self.cfg.save(self.paths.root)
-        self.vault.audit("backup.created")
         return {"ok": True, "name": target.name}
 
     def integrity_now(self) -> dict:
@@ -284,7 +293,13 @@ class AppState:
                 side.rename(side.with_name(f"{side.name}.unfertig-{tag}"))
 
     async def setup_create(
-        self, mode: str, password: str | None = None, vault_dir: str | None = None
+        self,
+        mode: str,
+        password: str | None = None,
+        vault_dir: str | None = None,
+        *,
+        telemetry_enabled: bool = True,
+        autostart_enabled: bool = True,
     ) -> dict:
         async with self._lock:
             if self.cfg.setup_done or self.state == "ready":
@@ -316,13 +331,26 @@ class AppState:
                 raise _bad(
                     "Am gewählten Ort kann kein Archiv angelegt werden.", "ordner_nicht_nutzbar"
                 ) from exc
-            self._pending = {"mode": mode, "secret": secret, "vault": vault, "path": str(path)}
+            self._pending = {
+                "mode": mode,
+                "secret": secret,
+                "vault": vault,
+                "path": str(path),
+                "telemetry_enabled": bool(telemetry_enabled),
+                "autostart_enabled": bool(autostart_enabled),
+            }
             result: dict = {"mode": mode, "vault_path": str(path)}
             if recovery_key is not None:
                 result["recovery_key"] = recovery_key
             return result
 
-    async def setup_confirm(self, secret: str) -> dict:
+    async def setup_confirm(
+        self,
+        secret: str,
+        *,
+        telemetry_enabled: bool | None = None,
+        autostart_enabled: bool | None = None,
+    ) -> dict:
         async with self._lock:
             p = self._pending
             if not p:
@@ -336,19 +364,39 @@ class AppState:
                 )
             if p["mode"] == "key":
                 keystore.store_key(self.paths.key_file, p["secret"])
+            tel = bool(
+                p.get("telemetry_enabled", True) if telemetry_enabled is None else telemetry_enabled
+            )
+            auto = bool(
+                p.get("autostart_enabled", True) if autostart_enabled is None else autostart_enabled
+            )
+            vault: Vault = p["vault"]
+            with vault.tx():
+                vault.execute(
+                    "INSERT INTO settings (key, value) VALUES ('telemetry_enabled', ?)"
+                    " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (json.dumps(tel),),
+                )
             self.cfg.mode = p["mode"]
             self.cfg.setup_done = True
             self.cfg.vault_path = p["path"]
+            self.cfg.telemetry_enabled = tel
+            self.cfg.autostart_enabled = auto
             self.cfg.save(self.paths.root)
-            self.vault = p["vault"]
-            vault = self.vault
-            assert vault is not None
+            self.vault = vault
             self._pending = None
             await self._activate()
             vault.audit("setup.completed")
             return {"state": self.state}
 
-    async def setup_open_existing(self, path: str, secret: str) -> dict:
+    async def setup_open_existing(
+        self,
+        path: str,
+        secret: str,
+        *,
+        telemetry_enabled: bool | None = None,
+        autostart_enabled: bool | None = None,
+    ) -> dict:
         async with self._lock:
             if self.cfg.setup_done or self.state == "ready":
                 raise _bad(
@@ -366,9 +414,26 @@ class AppState:
                     401,
                 )
             vault, key = opened
+            stored_tel = vault.row("SELECT value FROM settings WHERE key = 'telemetry_enabled'")
+            if telemetry_enabled is False:
+                tel = False
+            elif stored_tel is not None:
+                tel = bool(json.loads(stored_tel["value"]))
+            else:
+                tel = True if telemetry_enabled is None else bool(telemetry_enabled)
+            with vault.tx():
+                vault.execute(
+                    "INSERT INTO settings (key, value) VALUES ('telemetry_enabled', ?)"
+                    " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (json.dumps(tel),),
+                )
             self.cfg.mode = "key" if isinstance(key, bytes) else "password"
             self.cfg.setup_done = True
             self.cfg.vault_path = str(file)
+            self.cfg.telemetry_enabled = tel
+            self.cfg.autostart_enabled = (
+                True if autostart_enabled is None else bool(autostart_enabled)
+            )
             self.cfg.save(self.paths.root)
             if isinstance(key, bytes):
                 keystore.store_key(self.paths.key_file, key)
@@ -486,9 +551,34 @@ class AppState:
 
     # --- Status --------------------------------------------------------------------
 
+    def set_telemetry(self, enabled: bool) -> None:
+        self.cfg.telemetry_enabled = bool(enabled)
+        self.cfg.save(self.paths.root)
+        telemetry.sync_telemetry(bool(self.cfg.setup_done and self.cfg.telemetry_enabled))
+
+    def set_autostart(self, enabled: bool) -> dict:
+        self.cfg.autostart_enabled = bool(enabled)
+        self.cfg.save(self.paths.root)
+        shell = "tauri" if os.environ.get("SYD_SHELL") == "tauri" else "browser"
+        return {
+            "enabled": self.cfg.autostart_enabled,
+            "autostart_enabled": self.cfg.autostart_enabled,
+            "shell": shell,
+        }
+
     def public_status(self) -> dict:
         from . import __version__
 
+        tel_pref = (
+            bool(self._pending["telemetry_enabled"])
+            if self._pending and "telemetry_enabled" in self._pending
+            else bool(self.cfg.telemetry_enabled)
+        )
+        auto_pref = (
+            bool(self._pending["autostart_enabled"])
+            if self._pending and "autostart_enabled" in self._pending
+            else self.cfg.autostart_enabled
+        )
         return {
             "state": self.state,
             "reason": self.reason,
@@ -497,4 +587,8 @@ class AppState:
             "setup_pending": self._pending is not None,
             "pending_vault_path": self._pending["path"] if self._pending else None,
             "key_store": keystore.method(),
+            "telemetry_enabled": bool(self.cfg.setup_done and self.cfg.telemetry_enabled),
+            "telemetry_preference": tel_pref,
+            "autostart_enabled": auto_pref,
+            "shell": "tauri" if os.environ.get("SYD_SHELL") == "tauri" else "browser",
         }

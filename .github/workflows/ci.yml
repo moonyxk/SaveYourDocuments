@@ -69,7 +69,7 @@ jobs:
       - name: Platzhalter für Ressourcen (nur zum Prüfen des Rust-Codes)
         run: mkdir -p backend/dist/syd-backend frontend/dist && touch backend/dist/syd-backend/.keep
       - working-directory: src-tauri
-        run: cargo check --locked || cargo check
+        run: cargo test --locked
 
   windows-installer:
     # Der Release-Workflow baut Installer automatisch; hier nur auf Anforderung.

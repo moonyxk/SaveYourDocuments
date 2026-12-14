@@ -227,7 +227,7 @@ function SpaceCard({ settings }: { settings: Json }) {
     <Section
       id="st-space"
       title="Platz sparen"
-      intro="Handyfotos sind oft mehrere Megabyte groß. Weil nichts gelöscht wird, wächst die Archivdatei nur."
+      intro="Handyfotos sind oft mehrere Megabyte groß. Mit verlustfreier Komprimierung bleibt die Archivdatei deutlich schlanker."
     >
       <Switch
         checked={settings.space_saving}

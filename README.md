@@ -2,7 +2,7 @@
 
 Ein lokales Programm für Windows 11, das wichtige Dokumente (Versicherung, Kauf, Behörden, Verträge) vom Handy oder per Upload entgegennimmt, **selbst erkennt**, was es ist, und alles durchsuchbar in **einer verschlüsselten Datei** speichert. Es erinnert an Zahlungs- und Kündigungsfristen und wertet Ausgaben aus.
 
-- **Lokale Verarbeitung:** Archiv, Texterkennung und Speicherung bleiben auf deinem Computer; kein Konto, Cloud-Speicher oder KI-Dienst im Internet. Release-Versionen senden bereinigte Fehlerdiagnosen, feste Start-Logs und anonyme Release-Health-Sitzungsdaten an Sentry, ohne Nutzerkennungen oder Dokumentinhalte. Die optionale Update-Prüfung fragt GitHub-Releases ohne Archivdaten ab.
+- **Lokale Verarbeitung:** Archiv, Texterkennung und Speicherung bleiben auf deinem Computer; kein Konto, Cloud-Speicher oder KI-Dienst im Internet. Release-Versionen senden optional (abwählbar beim ersten Start und jederzeit in den Einstellungen, vor Abschluss der Einrichtung komplett inaktiv) bereinigte Fehlerdiagnosen, feste Start-Logs und anonyme Release-Health-Sitzungsdaten an Sentry (`de.sentry.io`), ohne Nutzerkennungen oder Dokumentinhalte. Die optionale Update-Prüfung fragt GitHub-Releases ohne Archivdaten ab. Details: [DATENSCHUTZ.md](DATENSCHUTZ.md).
 - **Eine Datei:** das ganze Archiv (Originale, Texte, Vorschaubilder, Daten) liegt verschlüsselt in `archiv.syd`. Für eine Sicherung bei laufendem Programm **Einstellungen → Sicherung und Speicher → Jetzt sichern** verwenden. Die geöffnete Archivdatei nicht direkt kopieren: Dabei können aktuelle Änderungen fehlen. Alternativ das Programm vollständig beenden und erst dann die Archivdatei kopieren.
 - **Papierkorb:** Löschen verschiebt Dokumente zunächst in den Papierkorb. Wiederherstellen und endgültiges Löschen sind dort getrennte Schritte; frühere Sicherungen können weiterhin Kopien enthalten.
 - **Deutsch**, dunkle Oberfläche, für Laien gemacht.
@@ -41,6 +41,8 @@ cd ../backend && .venv/bin/python -m syd.main    # öffnet http://127.0.0.1:<por
 
 Auf der Windows-11-Home-VM (Build 26300) bestanden Ruff/Format, 149 Backend-Tests, Frontend-Typecheck/7 Tests/Build, `cargo check --locked` und vier Rust-Tests. Der PyInstaller-Sidecar-Smoke-Test sowie der Tauri-/NSIS-Releasebuild bestanden; der Installer ließ sich isoliert installieren, starten und deinstallieren. Am 2026-12-09 wurde der aktuelle `0.2.4-beta`-Installer auf dem nativen Windows-System gebaut; mit dem gebündelten Tesseract samt `deu` bestanden alle 150 Backend-Tests einschließlich der OCR-Tests. Die Produktionsabnahme ist noch nicht abgeschlossen; alle aktuell offenen Freigabepunkte stehen in [TODO.md](TODO.md). Details: [docs/SPIKES.md](docs/SPIKES.md).
 
-## Lizenz
+## Lizenz, Datenschutz & Sicherheit
 
-Siehe [LICENSE](LICENSE).
+- Lizenz: [LICENSE](LICENSE) (MIT) · Drittanbieter-Lizenzen: [`frontend/public/THIRD-PARTY-NOTICES.txt`](frontend/public/THIRD-PARTY-NOTICES.txt)
+- Datenschutz: [DATENSCHUTZ.md](DATENSCHUTZ.md)
+- Sicherheitsrichtlinie: [SECURITY.md](SECURITY.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)

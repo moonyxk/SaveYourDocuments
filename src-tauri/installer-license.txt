@@ -1,0 +1,48 @@
+﻿Save Your Documents – Lizenz- und Open-Source-Hinweise
+======================================================
+
+1. Lizenz von Save Your Documents (MIT License)
+
+Copyright (c) 2026 moonyxk (service-runner.org)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. Mitgelieferte Open-Source-Bestandteile Dritter
+
+Dieses Installationspaket bündelt unveränderte Open-Source-Komponenten unter
+deren jeweiligen Lizenzen – darunter CPython (PSF-2.0), Tesseract OCR
+(Apache-2.0, separates Kommandozeilenprogramm) samt Leptonica (BSD-2-Clause)
+und MinGW-w64-/MSYS2-Laufzeitbibliotheken (u. a. LGPL-2.1, GPL-3.0 mit GCC
+Runtime Library Exception 3.1, JBIG-KIT GPL-2.0), SQLCipher (BSD-3-Clause) mit
+OpenSSL (Apache-2.0), PDFium/pypdfium2, Pillow, pi-heif/libheif/libde265
+(LGPL-3.0), Tauri v2, React sowie die Schriften Inter und JetBrains Mono
+(SIL Open Font License 1.1).
+
+Alle vollständigen Urheberrechtsvermerke, Lizenztexte und Quellcode-Angebote
+befinden sich nach der Installation unter:
+- in der Anwendung: Einstellungen -> Über das Programm -> „Drittanbieter-Lizenzen anzeigen“
+- im Programmordner: backend\_internal\ui\THIRD-PARTY-NOTICES.txt
+
+Datenschutzhinweis:
+Deine Dokumente bleiben lokal verschlüsselt auf diesem Computer. Details zur
+optionalen, erst nach Abschluss der Ersteinrichtung aktiven und jederzeit
+abschaltbaren Fehlerdiagnose (Sentry EU, ohne IP-Speicherung) findest du im
+Einrichtungsdialog, unter Einstellungen -> Über das Programm sowie unter
+https://service-runner.org/datenschutz#save-your-documents .

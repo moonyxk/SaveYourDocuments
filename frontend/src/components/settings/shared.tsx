@@ -36,6 +36,9 @@ export function useSaveSettings(opts: { silent?: boolean } = {}) {
       if ("localsend_enabled" in changes || "localsend_alias" in changes || "localsend_pin" in changes) {
         void qc.invalidateQueries({ queryKey: ["incoming"] });
       }
+      if ("telemetry_enabled" in changes) {
+        void qc.invalidateQueries({ queryKey: ["status"] });
+      }
       setError("");
       if (!opts.silent) toast("Gespeichert");
     },

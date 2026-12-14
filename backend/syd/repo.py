@@ -86,6 +86,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:7b",
     "font_size": 16,
+    "telemetry_enabled": True,
     "update_check_auto": False,
     "update_include_prerelease": False,
     "developer_mode": False,

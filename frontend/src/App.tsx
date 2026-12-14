@@ -1,9 +1,11 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "./lib/api";
 import { useEvent, useLiveEvents } from "./lib/events";
 import { useApplyDisplaySettings } from "./lib/display";
 import { NavContext, type NavParams, type View } from "./lib/nav";
+import { shouldAllowTelemetry } from "./lib/sentryPrivacy";
+import { syncTelemetry } from "./lib/sentry";
 import { Icon, Spinner, useUi } from "./components/ui";
 import { Setup, Unlock } from "./views/Gate";
 import { Tutorial, type TutorialGuide } from "./components/Tutorial";
@@ -29,7 +31,7 @@ const NAV: { id: View; label: string; icon: string; sep?: boolean }[] = [
   { id: "settings", label: "Einstellungen", icon: "settings", sep: true },
 ];
 
-type SettingsResponse = { tutorial_done?: boolean };
+type SettingsResponse = { tutorial_done?: boolean; telemetry_enabled?: boolean };
 type DashboardResponse = {
   waiting_files?: number;
   to_review?: number;
@@ -45,6 +47,10 @@ type StatusResponse = {
   mode: string | null;
   setup_pending: boolean;
   pending_vault_path: string | null;
+  telemetry_enabled?: boolean;
+  telemetry_preference?: boolean;
+  autostart_enabled?: boolean | null;
+  shell?: string;
   version: string;
 };
 
@@ -70,6 +76,11 @@ function Shell({ mode }: { mode: string | null }) {
     queryKey: ["settings"],
     queryFn: () => api.get<SettingsResponse>("/api/settings"),
   });
+  useEffect(() => {
+    if (typeof settings.data?.telemetry_enabled === "boolean") {
+      syncTelemetry(settings.data.telemetry_enabled);
+    }
+  }, [settings.data?.telemetry_enabled]);
   const autoTour = settings.data?.tutorial_done === false && !tourDismissed.current;
   const closeTour = useCallback(() => {
     tourDismissed.current = true;
@@ -205,6 +216,10 @@ export default function App() {
     refetchInterval: (q) => (q.state.data?.state === "ready" ? false : 4000),
     retry: 1,
   });
+
+  useEffect(() => {
+    syncTelemetry(shouldAllowTelemetry(status.data));
+  }, [status.data]);
 
   if (status.isPending) {
     return (

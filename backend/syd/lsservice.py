@@ -96,6 +96,7 @@ class LocalSendService:
             trusted_fingerprints=self.trusted_fingerprints(),
             pin=s["localsend_pin"] or None,
             max_file_size=int(s["max_file_mb"]) * 1024 * 1024,
+            quarantine_key=self.v.quarantine_key,
         )
         if not port_free(self.port):
             self.error = "port_belegt"

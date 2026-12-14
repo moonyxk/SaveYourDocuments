@@ -889,6 +889,19 @@ Section Uninstall
     SetShellVarContext current
     IfFileExists "$APPDATA\${BUNDLEID}\autostart-eingerichtet" 0 +2
     Delete "$APPDATA\${BUNDLEID}\autostart-eingerichtet"
+    IfFileExists "$APPDATA\SaveYourDocuments\autostart-eingerichtet" 0 +2
+    Delete "$APPDATA\SaveYourDocuments\autostart-eingerichtet"
+
+    ; Remove Windows Firewall rules created for LocalSend (if present).
+    ; Try directly first (succeeds silently if already elevated); if not elevated and not
+    ; silent/passive, inspect the readable FirewallRules registry key and elevate netsh only
+    ; when a Save Your Documents rule actually exists.
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="Save Your Documents (LocalSend)"'
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="Save Your Documents (LocalSend UDP)"'
+    ${IfNot} ${Silent}
+    ${AndIf} $PassiveMode <> 1
+      nsExec::Exec 'powershell -NoProfile -NonInteractive -WindowStyle Hidden -Command "$k = '\''HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules'\''; if (Test-Path $k) { $has = (Get-ItemProperty $k).PSObject.Properties | Where-Object { $_.Value -is [string] -and $_.Value -like '\''*Save Your Documents (LocalSend*'\'' } | Select-Object -First 1; if ($has) { $q = [char]34; $a = '\''/c netsh advfirewall firewall delete rule name='\'' + $q + '\''Save Your Documents (LocalSend)'\'' + $q + '\'' & netsh advfirewall firewall delete rule name='\'' + $q + '\''Save Your Documents (LocalSend UDP)'\'' + $q; Start-Process -FilePath (Join-Path $env:SystemRoot '\''System32\cmd.exe'\'') -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait } }"'
+    ${EndIf}
   ${EndIf}
 
   ; Delete app data if the checkbox is selected
@@ -907,6 +920,8 @@ Section Uninstall
     SetShellVarContext current
     RmDir /r "$APPDATA\${BUNDLEID}"
     RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
+    RmDir /r "$APPDATA\SaveYourDocuments"
+    RmDir /r "$LOCALAPPDATA\SaveYourDocuments"
   ${EndIf}
 
   !ifmacrodef NSIS_HOOK_POSTUNINSTALL

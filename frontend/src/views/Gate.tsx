@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, errorText, type Json } from "../lib/api";
+import { LegalModal, type LegalDocKind } from "../components/LegalModal";
+import { Switch } from "../components/settings/shared";
 import { Field, Modal } from "../components/ui";
 
 type Status = {
@@ -9,8 +11,55 @@ type Status = {
   mode: string | null;
   setup_pending: boolean;
   pending_vault_path: string | null;
+  telemetry_preference?: boolean;
+  autostart_enabled?: boolean | null;
+  shell?: string;
   version: string;
 };
+
+function SetupPreferences({
+  autostart,
+  onAutostart,
+  telemetry,
+  onTelemetry,
+  onOpenLegal,
+}: {
+  autostart: boolean;
+  onAutostart: (v: boolean) => void;
+  telemetry: boolean;
+  onTelemetry: (v: boolean) => void;
+  onOpenLegal: (kind: LegalDocKind) => void;
+}) {
+  return (
+    <section className="card stack" style={{ marginTop: "1rem", gap: ".75rem" }} aria-label="Grundeinstellungen">
+      <Switch
+        checked={autostart}
+        onChange={onAutostart}
+        title="Mit Windows starten (empfohlen)"
+        text="Startet unauffällig neben der Uhr, damit Dokumente vom Handy jederzeit ankommen und Fristen rechtzeitig gemeldet werden. Jederzeit im Symbol neben der Uhr oder unter „Über das Programm“ änderbar."
+        testId="gate-autostart"
+      />
+      <Switch
+        checked={telemetry}
+        onChange={onTelemetry}
+        title="Anonyme Fehlerdiagnosen senden"
+        text="Hilft uns, Abstürze zu beheben (EU-Server von Sentry in Deutschland, ohne IP-Speicherung). Es werden niemals Dokumentinhalte, Dateinamen, Pfade, Suchbegriffe oder Passwörter übertragen. Vor Abschluss dieser Einrichtung wird nichts gesendet; jederzeit unter „Über das Programm“ abschaltbar."
+        testId="gate-telemetry"
+      />
+      <div className="notice" role="note" style={{ marginBottom: 0 }}>
+        <strong style={{ color: "var(--text-primary)" }}>Hinweis zur Windows-Firewall: </strong>
+        Damit dein Handy diesen Computer im Heimnetz (WLAN) findet, fragt Windows beim ersten Empfang eventuell nach
+        einer Freigabe. Erlaube den Zugriff bitte für <strong>private Netzwerke</strong> – oder richte die Freigabe
+        nach dem Start mit einem Klick ein.
+      </div>
+      <div className="row wrap" style={{ gap: ".5rem" }}>
+        <button className="btn ghost" type="button" onClick={() => onOpenLegal("privacy")} data-testid="gate-privacy">
+          Datenschutzerklärung lesen
+        </button>
+      </div>
+    </section>
+  );
+}
 
 function Frame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
@@ -49,6 +98,9 @@ export function Setup({ status }: { status: Status }) {
   );
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
+  const [legal, setLegal] = useState<LegalDocKind | null>(null);
+  const [autostart, setAutostart] = useState<boolean>(status.autostart_enabled ?? true);
+  const [telemetry, setTelemetry] = useState<boolean>(status.telemetry_preference ?? true);
 
   const done = () => qc.invalidateQueries({ queryKey: ["status"] });
   const create = useMutation({
@@ -57,6 +109,8 @@ export function Setup({ status }: { status: Status }) {
         mode,
         password: mode === "password" ? password : undefined,
         vault_dir: folder.trim() || undefined,
+        telemetry_enabled: telemetry,
+        autostart_enabled: autostart,
       }),
     onSuccess: (r) => {
       setError("");
@@ -65,12 +119,23 @@ export function Setup({ status }: { status: Status }) {
     onError: (e) => setError(errorText(e)),
   });
   const confirm = useMutation({
-    mutationFn: () => api.post("/api/setup/confirm", { secret: again }),
+    mutationFn: () =>
+      api.post("/api/setup/confirm", {
+        secret: again,
+        telemetry_enabled: telemetry,
+        autostart_enabled: autostart,
+      }),
     onSuccess: done,
     onError: (e) => setError(errorText(e)),
   });
   const open = useMutation({
-    mutationFn: () => api.post("/api/setup/open-existing", { path: openPath, secret: openSecret }),
+    mutationFn: () =>
+      api.post("/api/setup/open-existing", {
+        path: openPath,
+        secret: openSecret,
+        telemetry_enabled: telemetry,
+        autostart_enabled: autostart,
+      }),
     onSuccess: done,
     onError: (e) => setError(errorText(e)),
   });
@@ -180,9 +245,8 @@ export function Setup({ status }: { status: Status }) {
     <Frame wide>
       <h1 style={{ fontSize: "1.75rem", marginTop: ".5rem" }}>Willkommen. Richte dein Dokumentenarchiv ein.</h1>
       <p className="lead">
-        Dein Archiv bleibt auf diesem Computer in einer verschlüsselten Datei. Release-Versionen senden bereinigte
-        Fehlerdiagnosen und anonyme Sitzungsdaten an Sentry; optionale Update-Prüfungen fragen GitHub ab, ohne
-        Archivdaten zu übertragen. Wie soll das Archiv geschützt werden?
+        Deine Dokumente bleiben verschlüsselt auf diesem Computer – ohne Konto und ohne Cloud. Wähle zuerst, wie dein
+        Archiv geschützt werden soll, und prüfe darunter die Grundeinstellungen.
       </p>
 
       <div className="stack" role="radiogroup" aria-label="Schutzart">
@@ -229,6 +293,14 @@ export function Setup({ status }: { status: Status }) {
         </Field>
       </details>
 
+      <SetupPreferences
+        autostart={autostart}
+        onAutostart={setAutostart}
+        telemetry={telemetry}
+        onTelemetry={setTelemetry}
+        onOpenLegal={setLegal}
+      />
+
       {error ? (
         <p className="err" role="alert">
           {error}
@@ -246,8 +318,11 @@ export function Setup({ status }: { status: Status }) {
         <p className="hint">{password.length < 8 ? "Das Passwort ist noch zu kurz." : "Die beiden Passwörter sind verschieden."}</p>
       ) : null}
 
-      {existing ? (
+      {legal ? (
+        <LegalModal kind={legal} onClose={() => setLegal(null)} />
+      ) : existing ? (
         <Modal
+          wide
           title="Vorhandenes Archiv öffnen"
           onClose={() => setExisting(false)}
           actions={
@@ -267,6 +342,13 @@ export function Setup({ status }: { status: Status }) {
           <Field label="Wiederherstellungsschlüssel oder Passwort" htmlFor="os">
             <input id="os" type="password" value={openSecret} onChange={(e) => setOpenSecret(e.target.value)} autoComplete="off" />
           </Field>
+          <SetupPreferences
+            autostart={autostart}
+            onAutostart={setAutostart}
+            telemetry={telemetry}
+            onTelemetry={setTelemetry}
+            onOpenLegal={setLegal}
+          />
           {error ? <p className="err">{error}</p> : null}
         </Modal>
       ) : null}

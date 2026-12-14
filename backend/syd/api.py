@@ -31,7 +31,7 @@ from .state import AppState
 log = logging.getLogger("syd.api")
 
 OPEN_PATHS = ("/api/health",)
-UNLOCKED_PATHS = ("/api/status", "/api/setup/", "/api/unlock", "/api/shutdown")
+UNLOCKED_PATHS = ("/api/status", "/api/setup/", "/api/unlock", "/api/shutdown", "/api/autostart")
 CORS_ORIGINS = [
     "tauri://localhost",
     "http://tauri.localhost",
@@ -207,24 +207,64 @@ def create_app(
     def health():
         return {"ok": True}
 
+    def _opt_bool(body: dict, key: str, default: bool | None = None) -> bool | None:
+        if key not in body or body[key] is None:
+            return default
+        if not isinstance(body[key], bool):
+            raise _bad("Ja/Nein erwartet.")
+        return body[key]
+
     @app.get("/api/status")
     def status():
         return state.public_status()
 
+    @app.get("/api/autostart")
+    def get_autostart():
+        s = state.public_status()
+        return {
+            "enabled": s["autostart_enabled"],
+            "autostart_enabled": s["autostart_enabled"],
+            "shell": s["shell"],
+        }
+
+    @app.put("/api/autostart")
+    def put_autostart(body: dict = Body(...)):
+        enabled = _opt_bool(body, "enabled")
+        if enabled is None:
+            raise _bad("Ja/Nein erwartet.")
+        return state.set_autostart(enabled)
+
     @app.post("/api/setup/create")
     async def setup_create(body: dict = Body(...)):
+        tel = _opt_bool(body, "telemetry_enabled", True)
+        auto = _opt_bool(body, "autostart_enabled", True)
         return await state.setup_create(
-            str(body.get("mode", "")), body.get("password"), body.get("vault_dir") or None
+            str(body.get("mode", "")),
+            body.get("password"),
+            body.get("vault_dir") or None,
+            telemetry_enabled=bool(tel),
+            autostart_enabled=bool(auto),
         )
 
     @app.post("/api/setup/confirm")
     async def setup_confirm(body: dict = Body(...)):
-        return await state.setup_confirm(str(body.get("secret", "")))
+        tel = _opt_bool(body, "telemetry_enabled")
+        auto = _opt_bool(body, "autostart_enabled")
+        return await state.setup_confirm(
+            str(body.get("secret", "")),
+            telemetry_enabled=tel,
+            autostart_enabled=auto,
+        )
 
     @app.post("/api/setup/open-existing")
     async def setup_open(body: dict = Body(...)):
+        tel = _opt_bool(body, "telemetry_enabled")
+        auto = _opt_bool(body, "autostart_enabled")
         return await state.setup_open_existing(
-            str(body.get("path", "")), str(body.get("secret", ""))
+            str(body.get("path", "")),
+            str(body.get("secret", "")),
+            telemetry_enabled=tel,
+            autostart_enabled=auto,
         )
 
     @app.post("/api/unlock")
@@ -854,9 +894,7 @@ def create_app(
         raw = str(body.get("destination", "")).strip()
         if not raw or not Path(raw).is_absolute():
             raise _bad("Bitte einen vollständigen Zielordner angeben.", "ziel_ungueltig")
-        res = state.exporter.run(_plan(body), Path(raw), as_zip=bool(body.get("as_zip")))
-        state.vault.audit("export.done")
-        return res
+        return state.exporter.run(_plan(body), Path(raw), as_zip=bool(body.get("as_zip")))
 
     @app.post("/api/export/download")
     def export_download(body: dict = Body(...)):
@@ -869,7 +907,6 @@ def create_app(
             target.unlink(missing_ok=True)
             tmp.rmdir()
             raise
-        state.vault.audit("export.done")
 
         def cleanup() -> None:
             target.unlink(missing_ok=True)
@@ -894,6 +931,8 @@ def create_app(
         body.pop("developer_mode", None)  # nur ueber /api/dev/enable|disable
         old = state.repo.get_settings()
         new = await run_in_threadpool(state.repo.update_settings, body)
+        if "telemetry_enabled" in body:
+            await run_in_threadpool(state.set_telemetry, bool(new["telemetry_enabled"]))
         if old["localsend_enabled"] != new["localsend_enabled"]:
             await state.ls.restart()
         else:
