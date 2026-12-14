@@ -961,6 +961,39 @@ def test_space_saving_failure_keeps_entire_import_pending(repo, tmp_path):
     assert len(imp.pending()[0]["files"]) == 2
 
 
+def test_heic_decoded_and_imported_via_pi_heif(repo, tmp_path):
+    import base64
+    import importlib.util
+
+    heic = base64.b64decode(
+        "AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAX1tZXRhAAAAAAAAACFoZGxyAAAAAAAAAA"
+        "BwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAABoQABAAAAAAAAADsAAAAj"
+        "aWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAA5waXRtAAAAAAABAAAA/WlwcnAAAA"
+        "DdaXBjbwAAAHZodmNDAQNwAAAAkAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAA"
+        "AAMAAAMAHroCQGEAAQAqQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbq5Ka5uAhoMCAAAAMDIAAAAw"
+        "AhYgABAAZEAcFzwIkAAAATY29scm5jbHgAAQANAAaAAAAAFGlzcGUAAAAAAAAAQAAAAEAAAAAo"
+        "Y2xhcAAAACAAAAABAAAAIAAAAAH////gAAAAAv///+AAAAACAAAAEHBpeGkAAAAAAwgICAAAAB"
+        "hpcG1hAAAAAAAAAAEAAQWBAgMFhAAAAENtZGF0AAAANygBrwng40jujzPGd01mI1/+g+bzwcc5"
+        "+EPiSfyW+zB1vQrv9Cn8y4uXaRsfuWebh5XjT44zh+A="
+    )
+    assert importlib.util.find_spec("pi_heif") is not None
+    assert importlib.util.find_spec("pillow_heif") is None
+    pages = list(ocr.iter_pages(heic, "image/heic"))
+    assert len(pages) == 1
+    assert pages[0].size == (32, 32) and pages[0].mode == "RGB"
+    assert ocr.thumbnail(pages[0]).startswith(b"\xff\xd8")
+
+    repo.update_settings({"space_saving": False})
+    imp = ImportService(repo, tmp_path / "eingang")
+    staged = imp.stage_uploads([("foto.heic", heic)])
+    batch = imp.pending()[0]
+    assert batch["files"][0]["mime"] == "image/heic"
+    doc_id = imp.commit(staged["batch_id"], [[batch["files"][0]["id"]]])["created"][0]
+    assert repo.v.read_page(doc_id, 1) == heic
+    process_document(repo, doc_id, recognise=fake_recognise("Rechnung\nGesamtbetrag 10,00 €"))
+    assert repo.get_document(doc_id)["amount_cents"] == 1000
+
+
 # ---------------------------------------------------------------- Export / Statistik
 
 

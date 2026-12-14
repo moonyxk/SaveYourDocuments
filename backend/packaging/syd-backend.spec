@@ -25,7 +25,7 @@ sentry_default_integrations = [
 ]
 hiddenimports += sentry_default_integrations
 
-for pkg in ("sqlcipher3", "pypdfium2", "pypdfium2_raw", "pillow_heif", "uvicorn", "websockets"):
+for pkg in ("sqlcipher3", "pypdfium2", "pypdfium2_raw", "pi_heif", "uvicorn", "websockets"):
     try:
         d, b, h = collect_all(pkg)
     except Exception:

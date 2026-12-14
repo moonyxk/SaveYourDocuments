@@ -99,9 +99,9 @@ def _pick_lang() -> str:
 
 def _register_heif() -> None:
     try:
-        import pillow_heif
+        import pi_heif
 
-        pillow_heif.register_heif_opener()
+        pi_heif.register_heif_opener()
     except ImportError:  # HEIC ist optional
         pass
 
@@ -221,7 +221,9 @@ def _skew_angle(g: Image.Image) -> float:
 
     def score(angle: float) -> float:
         rows = list(
-            bw.rotate(angle, resample=Image.BILINEAR).resize((1, bw.height), Image.BOX).getdata()
+            bw.rotate(angle, resample=Image.BILINEAR)
+            .resize((1, bw.height), Image.BOX)
+            .get_flattened_data()
         )
         mean = sum(rows) / len(rows)
         return sum((v - mean) ** 2 for v in rows)
