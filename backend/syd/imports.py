@@ -32,8 +32,9 @@ def _lossless_photo(data: bytes, mime: str, name: str) -> tuple[bytes, str, str]
             output = io.BytesIO()
             options = {"lossless": True, "method": 4}
             for key in ("exif", "icc_profile", "xmp"):
-                if key in original.info:
-                    options[key] = original.info[key]
+                value = original.info.get(key)
+                if value is not None:
+                    options[key] = value
             original.save(output, "WEBP", **options)
     except (OSError, ValueError, UnidentifiedImageError) as exc:
         raise ArchiveError(

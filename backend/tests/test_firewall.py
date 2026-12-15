@@ -4,9 +4,23 @@ from subprocess import CompletedProcess
 from syd import firewall
 
 
+def allow_rule(name: str, protocol: str) -> str:
+    return (
+        "v2.33|Action=Allow|Active=TRUE|Dir=In|"
+        f"Protocol={protocol}|Profile=Private|LPort=53317|"
+        f"RA4=LocalSubnet|RA6=LocalSubnet|Name={name}|"
+    )
+
+
+ALLOW_RULES = [
+    allow_rule(firewall.RULE_NAME, "6"),
+    allow_rule(firewall.DISCOVERY_RULE_NAME, "17"),
+]
+
+
 def test_firewall_status_requires_tcp_and_udp_rules(monkeypatch):
     monkeypatch.setattr(firewall, "supported", lambda: True)
-    monkeypatch.setattr(firewall, "_iter_firewall_rule_strings", lambda: [])
+    monkeypatch.setattr(firewall, "_iter_firewall_rule_strings", lambda: ALLOW_RULES)
     existing = {firewall.RULE_NAME, firewall.DISCOVERY_RULE_NAME}
 
     def run(args, **_):
@@ -14,9 +28,9 @@ def test_firewall_status_requires_tcp_and_udp_rules(monkeypatch):
         return CompletedProcess(args, 0 if name in existing else 1)
 
     monkeypatch.setattr(firewall.subprocess, "run", run)
-    assert firewall.rule_exists() is True
+    assert firewall.rule_exists(53317) is True
     existing.remove(firewall.DISCOVERY_RULE_NAME)
-    assert firewall.rule_exists() is False
+    assert firewall.rule_exists(53317) is False
 
 
 def test_firewall_status_detects_competing_backend_block_rule(monkeypatch):
@@ -30,33 +44,63 @@ def test_firewall_status_detects_competing_backend_block_rule(monkeypatch):
     monkeypatch.setattr(
         firewall,
         "_iter_firewall_rule_strings",
-        lambda: [
-            r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Public|"
-            r"App=C:\Users\u\AppData\Local\Save Your Documents\backend\syd-backend.exe|Name=syd-backend.exe|"
-        ],
+        lambda: (
+            ALLOW_RULES
+            + [
+                r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Public|"
+                r"App=C:\Users\u\AppData\Local\Save Your Documents\backend\syd-backend.exe|Name=syd-backend.exe|"
+            ]
+        ),
     )
-    assert firewall.rule_exists() is True
+    assert firewall.rule_exists(53317) is True
 
     # Private or profile-less (Any) block rule on syd-backend.exe blocks LocalSend
     monkeypatch.setattr(
         firewall,
         "_iter_firewall_rule_strings",
-        lambda: [
-            r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Private|"
-            r"App=C:\Users\u\AppData\Local\Save Your Documents\backend\syd-backend.exe|Name=syd-backend.exe|"
-        ],
+        lambda: (
+            ALLOW_RULES
+            + [
+                r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Private|"
+                r"App=C:\Users\u\AppData\Local\Save Your Documents\backend\syd-backend.exe|Name=syd-backend.exe|"
+            ]
+        ),
     )
-    assert firewall.rule_exists() is False
+    assert firewall.rule_exists(53317) is False
 
     monkeypatch.setattr(
         firewall,
         "_iter_firewall_rule_strings",
-        lambda: [
-            r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=17|"
-            r"App=C:\Program Files\Save Your Documents\syd-backend.exe|Name=syd-backend.exe|"
-        ],
+        lambda: (
+            ALLOW_RULES
+            + [
+                r"v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=17|"
+                r"App=C:\Program Files\Save Your Documents\syd-backend.exe|Name=syd-backend.exe|"
+            ]
+        ),
     )
-    assert firewall.rule_exists() is False
+    assert firewall.rule_exists(53317) is False
+
+
+def test_firewall_status_rejects_broad_or_wrongly_scoped_allow_rules(monkeypatch):
+    monkeypatch.setattr(firewall, "supported", lambda: True)
+    monkeypatch.setattr(
+        firewall.subprocess,
+        "run",
+        lambda args, **_: CompletedProcess(args, 0),
+    )
+
+    for bad in (
+        ALLOW_RULES[0].replace("Profile=Private", "Profile=Private,Public"),
+        ALLOW_RULES[0].replace("RA4=LocalSubnet", "RA4=Any"),
+        ALLOW_RULES[0].replace("LPort=53317", "LPort=53318"),
+    ):
+        monkeypatch.setattr(
+            firewall,
+            "_iter_firewall_rule_strings",
+            lambda bad=bad: [bad, ALLOW_RULES[1]],
+        )
+        assert firewall.rule_exists(53317) is False
 
 
 def test_firewall_rules_allow_tcp_transfers_and_udp_discovery_on_private_profile():
@@ -73,7 +117,7 @@ def test_firewall_rules_allow_tcp_transfers_and_udp_discovery_on_private_profile
 def test_add_rule_cleans_duplicates_and_block_rules_then_adds_both_rules(monkeypatch):
     calls = []
     monkeypatch.setattr(firewall, "supported", lambda: True)
-    monkeypatch.setattr(firewall, "rule_exists", lambda: True)
+    monkeypatch.setattr(firewall, "rule_exists", lambda port=None: True)
     monkeypatch.setattr(
         firewall.subprocess,
         "run",

@@ -72,22 +72,65 @@ def _is_blocking_backend_rule(rule_spec: str) -> bool:
     return not profiles or "private" in profiles or "any" in profiles
 
 
-def _blocking_backend_rule_exists() -> bool:
-    rules = _iter_firewall_rule_strings()
+def _rule_fields(rule_spec: str) -> dict[str, list[str]]:
+    fields: dict[str, list[str]] = {}
+    for token in rule_spec.split("|"):
+        if "=" not in token:
+            continue
+        key, value = token.split("=", 1)
+        fields.setdefault(key.strip().lower(), []).append(value.strip())
+    return fields
+
+
+def _valid_allow_rule(rule_spec: str, name: str, protocol: str, port: int | None) -> bool:
+    fields = _rule_fields(rule_spec)
+    if fields.get("name") != [name]:
+        return False
+    if fields.get("action") != ["Allow"] or fields.get("active") != ["TRUE"]:
+        return False
+    if fields.get("dir") != ["In"] or fields.get("protocol") != [protocol]:
+        return False
+    if fields.get("profile") != ["Private"]:
+        return False
+    if port is not None and fields.get("lport") != [str(port)]:
+        return False
+    return fields.get("ra4") == ["LocalSubnet"] and fields.get("ra6") == ["LocalSubnet"]
+
+
+def _configured_allow_rules_exist(rules: list[str], port: int | None) -> bool:
+    expected = (
+        (RULE_NAME, "6"),
+        (DISCOVERY_RULE_NAME, "17"),
+    )
+    for name, protocol in expected:
+        matching = [spec for spec in rules if _rule_fields(spec).get("name") == [name]]
+        if not matching or not all(
+            _valid_allow_rule(spec, name, protocol, port) for spec in matching
+        ):
+            return False
+    return True
+
+
+def _blocking_backend_rule_exists(rules: list[str] | None = None) -> bool:
+    if rules is None:
+        rules = _iter_firewall_rule_strings()
     if not rules:
         return False
     return any(_is_blocking_backend_rule(spec) for spec in rules)
 
 
-def rule_exists() -> bool | None:
+def rule_exists(port: int | None = None) -> bool | None:
     if not supported():
         return None
-    rules = (_named_rule_exists(RULE_NAME), _named_rule_exists(DISCOVERY_RULE_NAME))
-    if None in rules:
+    presence = (_named_rule_exists(RULE_NAME), _named_rule_exists(DISCOVERY_RULE_NAME))
+    if None in presence:
         return None
-    if not all(rules):
+    if not all(presence):
         return False
-    return not _blocking_backend_rule_exists()
+    rules = _iter_firewall_rule_strings()
+    if rules is None:
+        return True
+    return not _blocking_backend_rule_exists(rules) and _configured_allow_rules_exist(rules, port)
 
 
 def delete_rule_args(name: str) -> list[str]:
@@ -150,4 +193,4 @@ def add_rule(port: int) -> dict:
         return {"ok": False, "error": "nicht_gestartet"}
     if result.returncode != 0:
         return {"ok": False, "error": "regel_fehlgeschlagen"}
-    return {"ok": bool(rule_exists())}
+    return {"ok": bool(rule_exists(port))}

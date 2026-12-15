@@ -1,4 +1,4 @@
-# 2-Minuten-Checkliste: Sentry-Konto für Save Your Documents (`de.sentry.io`)
+# 2-Minuten-Checkliste: Sentry-Konto für Save Your Documents (`sentry.io`)
 
 Vor dem produktiven Release müssen im Sentry-Konto einmalig **zwei Kontoeinstellungen** aktiv sein, damit Sentry serverseitig weder IP-Adressen speichert noch ohne Auftragsverarbeitungsvertrag (AVV/DPA) läuft.
 
@@ -6,7 +6,7 @@ Vor dem produktiven Release müssen im Sentry-Konto einmalig **zwei Kontoeinstel
 
 ## 1. Auftragsverarbeitungsvertrag (DPA) per Klick bestätigen (~30 Sek.)
 
-1. Öffne <https://de.sentry.io/> und melde dich mit deinem Organisationskonto an.
+1. Öffne <https://sentry.io/auth/login/> und melde dich mit deinem Organisationskonto an.
 2. Klicke links unten auf **Settings** (Zahnrad).
 3. Öffne unter *Organization* den Punkt **Legal & Compliance**.
 4. Klicke bei **Data Processing Addendum (DPA)** auf **Review & Accept** (bzw. prüfe, dass dort bereits *Accepted* mit Datum steht) und bestätige.
@@ -39,7 +39,8 @@ Für jedes der drei Projekte:
 
 ## 3. Optionale Gegenprüfung per `sentry-cli` / API (~30 Sek.)
 
-Falls `sentry-cli` angemeldet ist (`sentry-cli login --url https://de.sentry.io`), lassen sich die Flags für Organisation und Projekte direkt im Terminal prüfen:
+Falls `sentry-cli` angemeldet ist (`sentry-cli login --url https://sentry.io`), lassen sich die Flags für Organisation und Projekte direkt im Terminal prüfen.
+Die Domain `de.sentry.io` ist weiterhin die EU-Ingest-Domain der DSNs, nicht die Weboberfläche:
 
 ```powershell
 # Aktiven Login und Organisation prüfen

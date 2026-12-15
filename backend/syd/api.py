@@ -791,7 +791,7 @@ def create_app(
     def firewall_status():
         return {
             "supported": firewall.supported(),
-            "rule": firewall.rule_exists(),
+            "rule": firewall.rule_exists(state.ls.port),
             "port": state.ls.port,
         }
 

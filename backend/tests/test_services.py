@@ -17,7 +17,7 @@ from syd.deadlines import Deadlines  # noqa: E402
 from syd.exporter import Exporter  # noqa: E402
 from syd.extract import ocr, pipeline  # noqa: E402
 from syd.extract.pipeline import process_document  # noqa: E402
-from syd.imports import ImportService  # noqa: E402
+from syd.imports import ImportService, _lossless_photo  # noqa: E402
 from syd.jobs import JobQueue  # noqa: E402
 from syd.linking import Linking  # noqa: E402
 from syd.repo import ArchiveError, Repo  # noqa: E402
@@ -992,6 +992,28 @@ def test_heic_decoded_and_imported_via_pi_heif(repo, tmp_path):
     assert repo.v.read_page(doc_id, 1) == heic
     process_document(repo, doc_id, recognise=fake_recognise("Rechnung\nGesamtbetrag 10,00 €"))
     assert repo.get_document(doc_id)["amount_cents"] == 1000
+
+
+def test_heic_space_saving_ignores_missing_metadata():
+    import base64
+
+    heic = base64.b64decode(
+        "AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAX1tZXRhAAAAAAAAACFoZGxyAAAAAAAAAA"
+        "BwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAABoQABAAAAAAAAADsAAAAj"
+        "aWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAA5waXRtAAAAAAABAAAA/WlwcnAAAA"
+        "DdaXBjbwAAAHZodmNDAQNwAAAAkAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAA"
+        "AAMAAAMAHroCQGEAAQAqQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbq5Ka5uAhoMCAAAAMDIAAAAw"
+        "AhYgABAAZEAcFzwIkAAAATY29scm5jbHgAAQANAAaAAAAAFGlzcGUAAAAAAAAAQAAAAEAAAAAo"
+        "Y2xhcAAAACAAAAABAAAAIAAAAAH////gAAAAAv///+AAAAACAAAAEHBpeGkAAAAAAwgICAAAAB"
+        "hpcG1hAAAAAAAAAAEAAQWBAgMFhAAAAENtZGF0AAAANygBrwng40jujzPGd01mI1/+g+bzwcc5"
+        "+EPiSfyW+zB1vQrv9Cn8y4uXaRsfuWebh5XjT44zh+A="
+    )
+
+    data, mime, name = _lossless_photo(heic, "image/heic", "foto.heic")
+
+    assert data.startswith(b"RIFF") and len(data) < len(heic)
+    assert mime == "image/webp"
+    assert name == "foto.webp"
 
 
 # ---------------------------------------------------------------- Export / Statistik
