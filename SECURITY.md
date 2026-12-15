@@ -16,7 +16,7 @@ Bitte melde ausnutzbare Sicherheitslücken **nicht** über öffentliche GitHub-I
 Nutze stattdessen einen der folgenden vertraulichen Wege:
 
 1. **E-Mail:** `dev@service-runner.org` (Betreff z. B. `SECURITY: Save Your Documents`)
-2. **GitHub Private Vulnerability Reporting:** im Repository [moonyxk/SaveYourDocuments](https://github.com/moonyxk/SaveYourDocuments/security/advisories/new) (sofern aktiviert)
+2. **GitHub Private Vulnerability Reporting:** im Repository [notapng/SaveYourDocuments](https://github.com/notapng/SaveYourDocuments/security/advisories/new) (sofern aktiviert)
 
 Bitte füge nach Möglichkeit folgende Angaben bei:
 

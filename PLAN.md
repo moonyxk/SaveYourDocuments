@@ -390,11 +390,11 @@ Am 2026-12-09 entschieden:
 - **OCR-Zielwerte:** erst nach einer Baseline mit einem repräsentativen Gold-Set festlegen.
 - **Telemetrie und Datenschutz:** Sentry-Fehlerdiagnose auf Opt-out ab Erststart umgestellt (vor Abschluss der Ersteinrichtung keinerlei Übertragung, Schalter im Einrichtungsdialog und jederzeit in den Einstellungen); `DATENSCHUTZ.md` liegt vor und wird vor dem finalen Release vom Produktverantwortlichen kurz freigegeben.
 - **Schriften und Drittanbieter-Lizenzen:** vollständige `THIRD-PARTY-NOTICES.txt` (inkl. OFL-1.1, CPython, Tesseract/MinGW-DLLs, SQLCipher/OpenSSL, PDFium, Pillow, `pi-heif`, Rust- und npm-Pakete) in App und Installer eingebunden; `pillow-heif` (`libx265`/GPLv2) durch `pi-heif` (LGPLv3) ersetzt.
-- **Eingangs-Quarantäne ([moonyxk/SaveYourDocuments#26](https://github.com/moonyxk/SaveYourDocuments/issues/26)):** Upload- und LocalSend-Dateien unter `eingang/` werden mit einem aus dem geöffneten Archiv abgeleiteten AES-256-GCM-Schlüssel verschlüsselt und sind bei gesperrtem Archiv unlesbar.
+- **Eingangs-Quarantäne ([notapng/SaveYourDocuments#26](https://github.com/notapng/SaveYourDocuments/issues/26)):** Upload- und LocalSend-Dateien unter `eingang/` werden mit einem aus dem geöffneten Archiv abgeleiteten AES-256-GCM-Schlüssel verschlüsselt und sind bei gesperrtem Archiv unlesbar.
 
 Noch offen:
 
-- **Hell-Variante / Basis- vs. Erweiterte Ansicht ([moonyxk/SaveYourDocuments#42](https://github.com/moonyxk/SaveYourDocuments/issues/42)):** bewusst auf Post-1.0 verschoben.
+- **Hell-Variante / Basis- vs. Erweiterte Ansicht ([notapng/SaveYourDocuments#42](https://github.com/notapng/SaveYourDocuments/issues/42)):** bewusst auf Post-1.0 verschoben.
 - **Echte OCR-Dokumente:** mindestens 30 anonymisierte Dokumente mit Soll-Werten, einschließlich schlechter Handyfotos und mehrseitiger Briefe, mit `backend/scripts/goldset.py --real` für die Qualitätsabnahme auswerten.
 
 ## 9. Quellen (Recherche 2026-10-28, teils Sekundaerquellen)

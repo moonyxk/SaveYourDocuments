@@ -2,8 +2,8 @@
 SAVE YOUR DOCUMENTS - DRITTANBIETER-LIZENZEN (THIRD-PARTY NOTICES)
 ===============================================================================
 
-Save Your Documents selbst steht unter der MIT-Lizenz (Copyright (c) 2026 moonyxk,
-Quellcode: https://github.com/moonyxk/SaveYourDocuments).
+Save Your Documents selbst steht unter der MIT-Lizenz (Copyright (c) 2026 notapng,
+Quellcode: https://github.com/notapng/SaveYourDocuments).
 
 Der Windows-Installer von Save Your Documents enthaelt bzw. buendelt unveraenderte
 Open-Source-Komponenten Dritter unter deren jeweiligen Lizenzen:

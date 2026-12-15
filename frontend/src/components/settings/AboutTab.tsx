@@ -115,7 +115,7 @@ export function AboutTab({ settings }: { settings: Json }) {
 
       <Section id="st-licence" title="Lizenz und Open-Source-Bestandteile">
         <p>
-          Save Your Documents steht unter der MIT-Lizenz (Copyright © 2026 moonyxk). Die Anwendung bündelt bewährte
+          Save Your Documents steht unter der MIT-Lizenz (Copyright © 2026 notapng). Die Anwendung bündelt bewährte
           freie Software – darunter Tesseract OCR für die Texterkennung, SQLCipher für die Archivverschlüsselung,
           PDFium, CPython, Pillow, pi-heif/libheif, Tauri, React sowie die Schriften Inter und JetBrains Mono – jeweils
           unter den Lizenzen ihrer Urheber. Die Handy-Übertragung folgt dem offenen LocalSend-Protokoll.

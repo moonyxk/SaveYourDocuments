@@ -15,7 +15,7 @@ import httpx
 
 from . import __version__
 
-OWNER = "moonyxk"
+OWNER = "notapng"
 REPO = "SaveYourDocuments"
 API = "https://api.github.com"
 RELEASE_PREFIX = f"https://github.com/{OWNER}/{REPO}/"

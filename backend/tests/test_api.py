@@ -444,7 +444,7 @@ def test_update_check_endpoints(tmp_path, monkeypatch):
         assert c.post("/api/updates/open", headers=H).status_code == 404
         opened = []
         monkeypatch.setattr("webbrowser.open", lambda u: opened.append(u) or True)
-        url = "https://github.com/moonyxk/SaveYourDocuments/releases/tag/v2"
+        url = "https://github.com/notapng/SaveYourDocuments/releases/tag/v2"
         monkeypatch.setattr(
             updates,
             "check",
@@ -524,7 +524,7 @@ def test_update_channel_is_saved_and_cached_separately(tmp_path, monkeypatch):
         return {
             "status": "update",
             "latest": "v99.0.0-beta.1" if include_prerelease else "v98.0.0",
-            "url": "https://github.com/moonyxk/SaveYourDocuments/releases/tag/v98.0.0",
+            "url": "https://github.com/notapng/SaveYourDocuments/releases/tag/v98.0.0",
             "checked_at": "2099-01-01T00:00:00+00:00",
         }
 

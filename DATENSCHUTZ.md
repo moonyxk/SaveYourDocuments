@@ -47,7 +47,7 @@ Um Programmabstürze und technische Fehler in der Benutzeroberfläche, im lokale
 
 ## 6. Optionale Update-Prüfung (GitHub Releases)
 
-Wenn du manuell nach einer neuen Programmversion suchst oder die automatische Update-Prüfung in den Einstellungen aktivierst, fragt Save Your Documents die öffentliche Release-Schnittstelle von **GitHub, Inc.** (`https://api.github.com/repos/moonyxk/SaveYourDocuments/releases`) ab. Hierbei wird technisch bedingt deine IP-Adresse an GitHub übermittelt; Daten aus deinem Archiv werden nicht gesendet. Rechtsgrundlage ist dein ausdrücklicher Abruf bzw. deine Einstellung (Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO). Du kannst die automatische Suche jederzeit in den Einstellungen ausschalten.
+Wenn du manuell nach einer neuen Programmversion suchst oder die automatische Update-Prüfung in den Einstellungen aktivierst, fragt Save Your Documents die öffentliche Release-Schnittstelle von **GitHub, Inc.** (`https://api.github.com/repos/notapng/SaveYourDocuments/releases`) ab. Hierbei wird technisch bedingt deine IP-Adresse an GitHub übermittelt; Daten aus deinem Archiv werden nicht gesendet. Rechtsgrundlage ist dein ausdrücklicher Abruf bzw. deine Einstellung (Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO). Du kannst die automatische Suche jederzeit in den Einstellungen ausschalten.
 
 ---
 

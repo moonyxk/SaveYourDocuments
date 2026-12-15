@@ -17,7 +17,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "service-runner.org",
-    "copyright": "Copyright © 2026 moonyxk (service-runner.org)",
+    "copyright": "Copyright © 2026 notapng (service-runner.org)",
     "homepage": "https://service-runner.org/SaveYourDocuments/",
     "licenseFile": "./installer-license.txt",
     "category": "Productivity",
